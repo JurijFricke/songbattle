@@ -573,6 +573,27 @@ staging.example-domain → staging
 7. Retain old GitHub repositories until production validation is complete and
    the user explicitly approves retirement.
 
+### Suggested starting points for next session
+
+Start from an up-to-date `main` (`pnpm resume`) and create a topic branch
+(`git switch -c feat/<topic>` or `fix/<topic>`) per GitHub Flow:
+
+- **Quick E2E verification:** Run `pnpm --filter @songbattle/frontend test:e2e:mock`
+  (and `test:e2e` with `.env`) to verify the full 16-song flow after the
+  `HallOfFame` and `server.ts` updates.
+- **Code/UX improvements (good `feat/*` PR candidates):**
+  - Add session-retention / pruning logic so `SONG_POOL_MAX_SIZE` acts as a
+    real bound instead of protecting every historical session song forever.
+  - Finalize `CORS_ORIGIN` and production security headers for same-origin
+    Caddy serving.
+  - Manual/automated accessibility pass (keyboard navigation, focus management
+    between matchups, `aria-live` status updates).
+- **VM deployment & manual browser checks:**
+  - Complete the manual Spotify Embed matrix (logged-out, Free, Premium).
+  - Fast-forward the Oracle VM checkout (`/home/ubuntu/projects/songbattle`) to
+    `main`, rebuild/retag `:latest` images, create `production.env`, and start
+    the Quadlet units.
+
 ## Latest commits on main
 
 Run `git log --oneline -12`. The checkpoint log below is the authoritative
@@ -580,6 +601,7 @@ record of completed work units and is kept current by `pnpm checkpoint`.
 
 ## Checkpoint log
 
+- 2026-12-09 16:44 UTC — main — docs: add next-session suggestions to CONTEXT.md
 - 2026-12-09 16:40 UTC — main — docs: document dev branch deletion and GitHub Flow
 - 2026-12-09 16:33 UTC — main — chore: clean up workspace, fix HallOfFame/shutdown bugs, switch to GitHub Flow, merge dev to main
 - 2026-11-19 00:32 UTC — dev — docs: add cross-machine resume handoff
