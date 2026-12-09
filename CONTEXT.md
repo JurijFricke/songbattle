@@ -24,9 +24,9 @@ Windows paths are `C:\Users\jurij\projects\songbattle`.
 
 ### State at handoff
 
-- `dev` was merged into `main`, and the repository now uses **GitHub Flow**
-  (`main` is the single long-lived branch; new work happens on short-lived
-  topic branches merged via PR).
+- `dev` was merged into `main` and deleted (both locally and on `origin`). The
+  repository now uses **GitHub Flow** (`main` is the single long-lived branch;
+  new work happens on short-lived `feat/*` / `fix/*` branches merged via PR).
 - The full gate passes: format, lint, typecheck, 35 backend tests, 7 frontend
   unit tests, and build.
 - Localhost verification passed (`http://localhost:5173/` and `/api/health`,
@@ -249,7 +249,8 @@ macOS    /Users/jurij/projects/songbattle
 Windows  C:\Users\jurij\projects\songbattle
 ```
 
-Current branch is `main` (GitHub Flow); `dev` has been merged into `main`.
+Current branch is `main` (GitHub Flow); `dev` has been merged into `main` and
+deleted locally and on `origin`.
 The checkpoint log at the end of this file is the authoritative latest-commit
 record. The VM is reachable over key-only SSH; fast-forward its checkout to
 `main` before deployment. Nothing is running or exposed on the VM; no Quadlet
@@ -572,13 +573,14 @@ staging.example-domain → staging
 7. Retain old GitHub repositories until production validation is complete and
    the user explicitly approves retirement.
 
-## Latest commits on active dev
+## Latest commits on main
 
 Run `git log --oneline -12`. The checkpoint log below is the authoritative
 record of completed work units and is kept current by `pnpm checkpoint`.
 
 ## Checkpoint log
 
+- 2026-12-09 16:40 UTC — main — docs: document dev branch deletion and GitHub Flow
 - 2026-12-09 16:33 UTC — main — chore: clean up workspace, fix HallOfFame/shutdown bugs, switch to GitHub Flow, merge dev to main
 - 2026-11-19 00:32 UTC — dev — docs: add cross-machine resume handoff
 - 2026-11-19 00:29 UTC — dev — test(e2e): add deterministic mocked battle flow
