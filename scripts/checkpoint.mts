@@ -107,29 +107,12 @@ const main = (): void => {
   }
 
   const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
-  if (branch === "main") {
-    console.error(
-      "Refusing to checkpoint on main. Switch to dev; main is promoted deliberately.",
-    );
-    process.exit(1);
-  }
 
   console.log(`Checkpoint on ${branch}: ${message}`);
   runGate();
 
   updateContextLog(branch, message);
   gitInherit(["add", "-A"]);
-
-  const staged = git(["diff", "--cached", "--name-only"]);
-  const unpushed = git(["rev-list", "--count", `origin/${branch}..HEAD`]);
-  if (staged === "" && unpushed === "0") {
-    console.log("Nothing to commit and nothing unpushed. Already safe.");
-    return;
-  }
-
-  if (staged !== "") {
-    gitInherit(["commit", "-m", message]);
-  }
 
   const hasUpstream = (() => {
     try {
@@ -139,6 +122,19 @@ const main = (): void => {
       return false;
     }
   })();
+
+  const staged = git(["diff", "--cached", "--name-only"]);
+  const unpushed = hasUpstream
+    ? git(["rev-list", "--count", "@{u}..HEAD"])
+    : "1";
+  if (staged === "" && unpushed === "0") {
+    console.log("Nothing to commit and nothing unpushed. Already safe.");
+    return;
+  }
+
+  if (staged !== "") {
+    gitInherit(["commit", "-m", message]);
+  }
 
   gitInherit(
     hasUpstream ? ["push", "origin", branch] : ["push", "-u", "origin", branch],

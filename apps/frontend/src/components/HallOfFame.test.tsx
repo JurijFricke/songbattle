@@ -35,4 +35,23 @@ describe("HallOfFame", () => {
       screen.getByRole("heading", { name: /top 10 by brackets won/i }),
     ).toBeInTheDocument();
   });
+
+  it("renders an error message when loading stats fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ error: { code: 500, message: "Stats offline" } }),
+            { status: 500, headers: { "Content-Type": "application/json" } },
+          ),
+        ),
+    );
+
+    render(<HallOfFame />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Stats offline");
+    expect(screen.queryByText(/loading hall of fame/i)).not.toBeInTheDocument();
+  });
 });

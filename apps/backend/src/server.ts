@@ -73,6 +73,3 @@ if (isMainModule) {
   process.once("SIGINT", () => shutdown(server));
   process.once("SIGTERM", () => shutdown(server));
 }
-
-process.once("SIGINT", shutdown);
-process.once("SIGTERM", shutdown);

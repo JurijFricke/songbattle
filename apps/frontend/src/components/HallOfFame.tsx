@@ -6,19 +6,47 @@ import styles from "./HallOfFame.module.css";
 const HallOfFame = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const getStats = async () => {
       setIsLoading(true);
-      const stats = await fetchStatsAPI();
-      setLeaderboard(stats);
-      setIsLoading(false);
+      setError(null);
+      try {
+        const stats = await fetchStatsAPI();
+        if (active) {
+          setLeaderboard(stats);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load Hall of Fame.",
+          );
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
     };
-    getStats();
+    void getStats();
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (isLoading) {
     return <div className={styles.container}>Loading Hall of Fame...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className={styles.container} role="alert">
+        <h2>Hall of Fame</h2>
+        <p>{error}</p>
+      </div>
+    );
   }
 
   if (leaderboard.length === 0) {

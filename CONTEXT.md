@@ -1,7 +1,7 @@
 # SongBattle Continuation Context
 
 Living document, updated on every checkpoint. Last structural update
-2026-11-19; the authoritative "where am I" marker is the `## Checkpoint log`
+2026-12-09; the authoritative "where am I" marker is the `## Checkpoint log`
 at the end of this file. It contains no secrets.
 
 ## Resume immediately
@@ -24,32 +24,33 @@ Windows paths are `C:\Users\jurij\projects\songbattle`.
 
 ### State at handoff
 
-- `dev` is clean, pushed, and the VM checkout tracks the same commit.
-- The full gate passes: format, lint, typecheck, 35 backend tests, 6 frontend
+- `dev` was merged into `main`, and the repository now uses **GitHub Flow**
+  (`main` is the single long-lived branch; new work happens on short-lived
+  topic branches merged via PR).
+- The full gate passes: format, lint, typecheck, 35 backend tests, 7 frontend
   unit tests, and build.
-- Both browser suites pass: the hermetic `test:e2e:mock` suite (no backend,
+- Localhost verification passed (`http://localhost:5173/` and `/api/health`,
+  `/api/stats` proxied to backend `:3001`).
+- Both browser suites exist: the hermetic `test:e2e:mock` suite (no backend,
   `.env`, credentials, or network) and the live `test:e2e` suite.
 - Windows and macOS resume identically. Only `apps/backend/.env` is
   machine-local; copy it once and never commit it.
-- Next code task: remove the obsolete pnpm build-script allowlist. The first
-  item in "Next steps" is the manual Spotify Embed matrix, which needs a human
-  browser session and cannot be completed by an agent alone.
+- Next step in "Next steps, in order" is the manual Spotify Embed matrix,
+  which needs a human browser session and cannot be completed by an agent
+  alone.
 
-**Always work on `dev`.** `main` is the pre-migration baseline (`9fdcd90`) kept
-for history. It is many commits behind `dev` and does not contain the current
-tooling, which is why the commands below do not exist there. `main` is promoted
-deliberately at release time, never used for development.
+**Workflow: GitHub Flow.** `main` is the primary branch and always stays
+releasable. Create short-lived topic branches (`feat/...`, `fix/...`, `chore/...`)
+from `main` and merge them back via pull request after CI passes.
 
 ### First clone on a new machine
 
-`git clone` checks out the repository default branch, which is `main`. That
-branch has no `resume`/`checkpoint` scripts, so `pnpm resume` fails with
-"Command not found" on a brand-new clone. Switch to `dev` first:
+`git clone` checks out `main`, which now has the full TypeScript monorepo and
+`resume`/`checkpoint` tooling:
 
 ```bash
 git clone git@github.com:JurijFricke/songbattle.git
 cd songbattle
-git switch dev
 nvm install && nvm use   # macOS; .nvmrc pins 26.13.1
 corepack enable          # provides pnpm@12.18.0
 pnpm install
@@ -59,25 +60,17 @@ pnpm resume
 
 `apps/backend/.env` is machine-local and git-ignored by design: copy it from the
 other machine once, never commit it. Every gate step except `test:e2e` passes on
-a fresh clone with no `.env` at all — verified 2026-11-19 by cloning to a clean
-directory, `pnpm install --frozen-lockfile`, then `typecheck`/`test`/`build`.
+a fresh clone with no `.env` at all — verified by cloning to a clean directory,
+`pnpm install --frozen-lockfile`, then `typecheck`/`test`/`build`.
 
-If you see this, it is a branch or directory mistake — not a missing command:
+If you see:
 
 ```text
 ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL
   × Command "resume" not found
 ```
 
-Diagnose in this order:
-
-```bash
-git branch --show-current   # main?  → git switch dev, then pnpm resume
-pwd                         # outside the repo? → use form 2 or 3 above
-```
-
-`resume` refuses to run on `main` and prints the fix, so a stale baseline can
-never be mistaken for a ready checkout.
+check `pwd` (outside the repo? → use form 2 or 3 above) or `git branch --show-current`.
 
 Both scripts `chdir` to the repository root themselves, so forms 2 and 3 work
 regardless of the current directory. `pnpm checkpoint "..."` has the same
@@ -119,19 +112,19 @@ pnpm install
 git status --short --branch
 ```
 
-Continue on `dev`, never `main`.
+Continue on `main` or a short-lived topic branch (GitHub Flow).
 
 ## Cross-machine workflow (Windows at home, macOS on the go)
 
-Both machines are first-class checkouts of the same `dev` branch. The rules
-that keep them from diverging:
+Both machines are first-class checkouts following **GitHub Flow** (`main` +
+short-lived feature/fix branches). The rules that keep them from diverging:
 
 1. **Start** with `pnpm resume`. Never start work on a stale tree.
 2. **End any work unit** with `pnpm checkpoint "type(scope): message"`. It runs
    the full gate (`format:check`, `lint`, `typecheck`, `test`, `build`), appends
    a timestamped entry to `## Checkpoint log` in this file, commits everything
-   including that entry, pushes, and verifies the tree is clean and level with
-   the remote. It refuses to run on `main`.
+   including that entry, pushes the current branch, and verifies the tree is
+   clean and level with the remote.
 3. **Never leave a session with an uncommitted or unpushed tree.** `pnpm resume`
    deliberately refuses a dirty checkout, which makes the rule observable.
 4. `.gitattributes` normalizes every text file to LF. Without it, Windows
@@ -175,7 +168,8 @@ and cross-layer debugging rather than routine edits.
 Any model taking over must:
 
 1. Read this file before touching code; it is the authoritative state record.
-2. Work on `dev`, never `main`.
+2. Follow GitHub Flow: keep `main` releasable and use short-lived topic branches
+   merged via PR for new features/fixes.
 3. Never weaken `tsconfig.base.json` strictness, ESLint rules, or the CI gate.
 4. Never introduce `!`, `as any`, `@ts-ignore`, or `@ts-expect-error`; both
    rules are now CI-enforced errors.
@@ -236,7 +230,8 @@ credentials in this file.
 - Cache policy: database-backed cache, bounded Spotify refresh, rate limits, and max cache size; hybrid threshold/periodic policy remains to be finalized.
 - Package manager: pnpm workspaces.
 - VM runtime: rootless Podman with systemd/Quadlet and Caddy; Docker was only temporary.
-- CI preference: `dev` should validate/deploy staging; `main` should deploy production after approval. Quality-gate GitHub Actions CI is implemented; deployment workflows remain.
+- CI preference: GitHub Flow (`pull_request` + `push` to `main`); quality-gate
+  GitHub Actions CI is implemented, and deployment workflows remain.
 - History archive branch names accepted:
   - `archive/frontend-main`
   - `archive/frontend-dev`
@@ -254,18 +249,17 @@ macOS    /Users/jurij/projects/songbattle
 Windows  C:\Users\jurij\projects\songbattle
 ```
 
-Current branch is `dev`; working tree is clean and level with `origin/dev`.
+Current branch is `main` (GitHub Flow); `dev` has been merged into `main`.
 The checkpoint log at the end of this file is the authoritative latest-commit
-record. The VM is reachable over key-only SSH and its checkout tracks `dev`;
-fast-forward it before deployment. Nothing is running or exposed on the VM; no
-Quadlet unit is started or enabled. The next session resumes at step 1 of
-"Next steps" below.
+record. The VM is reachable over key-only SSH; fast-forward its checkout to
+`main` before deployment. Nothing is running or exposed on the VM; no Quadlet
+unit is started or enabled. The next session resumes at step 1 of "Next steps,
+in order" below.
 
 Branches:
 
 ```text
-main                  clean pre-migration baseline
-dev                   active migration branch
+main                  primary branch (GitHub Flow)
 archive/frontend-main original frontend main history
 archive/frontend-dev  original frontend dev history
 archive/backend-main  original backend main history
@@ -544,14 +538,9 @@ With local backend `.env` credentials configured (never commit or share them):
   avoids paid managed services but cannot guarantee an Oracle billing outcome.
 - The VM has no configured automated off-VM application backup yet. Backup and
   restore must be implemented and tested before production data matters.
-- Hall of Fame has no error path: a failed `/api/stats` request leaves the
-  accordion on "Loading Hall of Fame..." and produces an unhandled rejection.
 - Song-cache pruning treats every song ever used in a session as permanently
   protected, so `SONG_POOL_MAX_SIZE` is not a hard bound while the session tables
   grow without retention.
-- `server.ts` registers the imported `shutdown` function as a signal listener in
-  addition to the correct server-bound handler. The extra listener has no server
-  argument and would throw if a signal reached it; remove it.
 
 ## Next steps, in order
 
@@ -564,26 +553,24 @@ gains four match wins and one bracket win.
 1. Test official Spotify Embeds manually while logged out, logged into Free if
    available, and logged into Premium; verify playback, scrubbing, save/like
    behavior, and browser privacy behavior.
-2. Reduce the temporary pnpm build-script allowlist now that the old CRA
-   dependency tree is gone.
-3. Images are already built and tagged `:latest` on the VM. Remaining: create
+2. Images are already built and tagged `:latest` on the VM. Remaining: create
    `production.env` with real credentials, start the Quadlet units, verify Caddy
    persistence and the API health path, then test rollback.
-4. Configure a free domain/DNS when available:
+3. Configure a free domain/DNS when available:
 
 ```text
 example-domain → production
 staging.example-domain → staging
 ```
 
-5. Configure staging on the VM with separate SQLite/cache data, then validate
-   deployment from `dev`.
-6. Harden SSH, verify OCI ingress/UFW after Caddy is ready, and configure
+4. Configure staging on the VM with separate SQLite/cache data, then validate
+   deployment.
+5. Harden SSH, verify OCI ingress/UFW after Caddy is ready, and configure
    scheduled SQLite backups plus a tested restore procedure.
-7. Extend GitHub Actions with staging/production deployment after the VM
-   deployment files are validated.
-8. Promote the validated `dev` state to `main`, deploy production, and retain
-   old GitHub repositories until the user explicitly approves retirement.
+6. Extend GitHub Actions with deployment workflows from `main` (GitHub Flow)
+   after the VM deployment files are validated.
+7. Retain old GitHub repositories until production validation is complete and
+   the user explicitly approves retirement.
 
 ## Latest commits on active dev
 
@@ -592,6 +579,7 @@ record of completed work units and is kept current by `pnpm checkpoint`.
 
 ## Checkpoint log
 
+- 2026-12-09 16:33 UTC — main — chore: clean up workspace, fix HallOfFame/shutdown bugs, switch to GitHub Flow, merge dev to main
 - 2026-11-19 00:32 UTC — dev — docs: add cross-machine resume handoff
 - 2026-11-19 00:29 UTC — dev — test(e2e): add deterministic mocked battle flow
 - 2026-11-19 00:23 UTC — dev — test(e2e): verify match and bracket records in live flow

@@ -54,27 +54,9 @@ const main = (): void => {
   });
   console.log(`branch: ${branch}`);
 
-  if (branch === "main") {
-    console.error(
-      [
-        "",
-        "Refusing to resume on main.",
-        "",
-        "main is the pre-migration baseline kept for history. It is many",
-        "commits behind dev and does not contain the current tooling",
-        '(which is why `pnpm resume` reported "Command not found").',
-        "",
-        "Fix:",
-        "  git switch dev",
-        "  pnpm resume",
-        "",
-      ].join("\n"),
-    );
-    process.exit(1);
-  }
-  if (branch !== "dev") {
+  if (branch === "dev") {
     console.log(
-      `Warning: on branch "${branch}" instead of dev. Continuing because it is not main.`,
+      'Notice: this repository now uses GitHub Flow (main + short-lived topic branches). Consider switching to "main".',
     );
   }
   const dirty = run("git", ["status", "--porcelain"], { capture: true });
@@ -87,8 +69,26 @@ const main = (): void => {
     process.exit(1);
   }
 
-  console.log(`\n=== git pull --ff-only (${branch}) ===`);
-  run("git", ["pull", "--ff-only", "origin", branch]);
+  let hasRemoteBranch = false;
+  try {
+    run(
+      "git",
+      ["show-ref", "--verify", "--quiet", `refs/remotes/origin/${branch}`],
+      { capture: true },
+    );
+    hasRemoteBranch = true;
+  } catch {
+    hasRemoteBranch = false;
+  }
+
+  if (hasRemoteBranch) {
+    console.log(`\n=== git pull --ff-only (${branch}) ===`);
+    run("git", ["pull", "--ff-only", "origin", branch]);
+  } else {
+    console.log(
+      `\nLocal branch "${branch}" has no remote tracking branch yet; skipping pull.`,
+    );
+  }
 
   const modulesMarker = "node_modules/.modules.yaml";
   const installNeeded =
