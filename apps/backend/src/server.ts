@@ -1,75 +1,51 @@
-import "dotenv/config";
-import { fileURLToPath } from "node:url";
-import cors from "cors";
-import express, { type ErrorRequestHandler } from "express";
-import rateLimit from "express-rate-limit";
-import helmet from "helmet";
-import { migrate } from "drizzle-orm/libsql/migrator";
-import { db, initializeDatabase, sqliteClient } from "./database/client.js";
+import type { Server } from "node:http";
+import { createApp } from "./app.js";
 import { config } from "./config.js";
-import { formatError, apiRouter } from "./routes.js";
-import { SpotifyApiError } from "./spotify/client.js";
+import { prepareDatabase, sqliteClient } from "./database/client.js";
+import { pruneBattleSessions } from "./database/sessions.js";
 
-export const app = express();
+const dayMs = 86_400_000;
 
-app.disable("x-powered-by");
-app.use(helmet());
-app.use(
-  cors({
-    origin:
-      process.env.CORS_ORIGIN?.split(",").map((origin) => origin.trim()) ??
-      true,
-  }),
-);
-app.use(express.json({ limit: "32kb" }));
-app.use(
-  rateLimit({
-    windowMs: config.rateLimitWindowMs,
-    limit: config.rateLimitMaxRequests,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-  }),
-);
-app.use("/api", apiRouter);
-
-const errorHandler: ErrorRequestHandler = (
-  error,
-  _request,
-  response,
-  _next,
-) => {
-  if (
-    error instanceof SpotifyApiError &&
-    error.retryAfterSeconds !== undefined
-  ) {
-    response.setHeader("Retry-After", String(error.retryAfterSeconds));
+// Refuse to expose the app by accident.
+const assertSafeConfiguration = (): void => {
+  if (config.production && !config.auth.usersFile) {
+    throw new Error("USERS_FILE must be set in production.");
   }
-  const formatted = formatError(error);
-  response.status(formatted.status).json(formatted.body);
 };
-app.use(errorHandler);
 
-export const startServer = async (): Promise<ReturnType<typeof app.listen>> => {
-  await initializeDatabase();
-  await migrate(db, { migrationsFolder: "./drizzle" });
-  return app.listen(config.port, () => {
+const pruneOldSessions = async (): Promise<void> => {
+  const cutoff = Date.now() - config.retention.sessionDays * dayMs;
+  try {
+    await pruneBattleSessions(cutoff);
+  } catch (error) {
+    console.error("Session pruning failed.", error);
+  }
+};
+
+const schedulePruning = async (): Promise<void> => {
+  await pruneOldSessions();
+  setInterval(() => void pruneOldSessions(), dayMs).unref();
+};
+
+const shutDownOnSignal = (server: Server): void => {
+  const shutDown = (): void => {
+    server.close(() => {
+      sqliteClient.close();
+      process.exit(0);
+    });
+  };
+  process.once("SIGINT", shutDown);
+  process.once("SIGTERM", shutDown);
+};
+
+const start = async (): Promise<void> => {
+  assertSafeConfiguration();
+  await prepareDatabase();
+  await schedulePruning();
+  const server = createApp().listen(config.port, () => {
     console.log(`SongBattle API listening on port ${config.port}.`);
   });
+  shutDownOnSignal(server);
 };
 
-const shutdown = (server: ReturnType<typeof app.listen>): void => {
-  server.close(() => {
-    sqliteClient.close();
-    process.exit(0);
-  });
-};
-
-const isMainModule = process.argv[1]
-  ? fileURLToPath(import.meta.url) === process.argv[1]
-  : false;
-
-if (isMainModule) {
-  const server = await startServer();
-  process.once("SIGINT", () => shutdown(server));
-  process.once("SIGTERM", () => shutdown(server));
-}
+await start();

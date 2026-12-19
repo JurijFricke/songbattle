@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 
-// Every test run gets a throwaway SQLite database so tests never touch the
-// developer or production database. Files run sequentially because they share
-// this database.
+// Every test run gets a throwaway directory so tests never touch the developer
+// or production database. src/test/setup.ts creates one database per file in it.
 const databaseDirectory = mkdtempSync(join(tmpdir(), "songbattle-vitest-"));
 
 process.on("exit", () => {
@@ -21,9 +20,9 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     passWithNoTests: false,
-    fileParallelism: false,
+    setupFiles: "./src/test/setup.ts",
     env: {
-      DATABASE_URL: `file:${databaseDirectory.replace(/\\/g, "/")}/test.db`,
+      TEST_DATABASE_DIRECTORY: databaseDirectory.replace(/\\/g, "/"),
     },
   },
 });

@@ -4,6 +4,8 @@ Living document, updated on every checkpoint. Last structural update
 2026-12-09; the authoritative "where am I" marker is the `## Checkpoint log`
 at the end of this file. It contains no secrets.
 
+Current milestones are in `ROADMAP.md`.
+
 ## Resume immediately
 
 The commands live in this repository's `package.json`, so they must run with the
@@ -11,13 +13,13 @@ repository as the package root. Three equivalent forms:
 
 ```bash
 # 1. from inside the repo
-cd ~/projects/songbattle && pnpm resume
+cd ~/dev/songbattle && pnpm resume
 
 # 2. from any directory, pointing pnpm at the repo
-pnpm -C ~/projects/songbattle resume
+pnpm -C ~/dev/songbattle resume
 
 # 3. from any directory, by absolute script path (no pnpm needed)
-node ~/projects/songbattle/scripts/resume.mts
+node ~/dev/songbattle/scripts/resume.mts
 ```
 
 Windows paths are `C:\Users\jurij\projects\songbattle`.
@@ -85,7 +87,7 @@ function sb { pnpm -C C:\Users\jurij\projects\songbattle @args }
 
 ```bash
 # macOS: ~/.zshrc
-sb() { pnpm -C ~/projects/songbattle "$@"; }
+sb() { pnpm -C ~/dev/songbattle "$@"; }
 ```
 
 Then `sb resume` and `sb checkpoint "feat: message"` work from anywhere.
@@ -104,7 +106,7 @@ git status --short --branch
 
 ```bash
 # macOS (brew nvm or fnm; .nvmrc is read automatically)
-cd ~/projects/songbattle
+cd ~/dev/songbattle
 nvm install && nvm use   # or: fnm use
 corepack enable          # provides the pinned pnpm@12.18.0
 git pull --ff-only
@@ -192,22 +194,11 @@ To re-test the model choice, run the identical prompt on both candidates:
 Score: passes without human edit, tool calls used, and whether any escape
 hatch was introduced.
 
-## Oracle VM access
+## Server access
 
-VM address:
-
-```text
-152.70.30.118
-```
-
-SSH command:
-
-```bash
-ssh ubuntu@152.70.30.118
-```
-
-Use the configured SSH key. Never place private keys, passwords, or Spotify
-credentials in this file.
+Host address and SSH user are kept in `infra/vm.local.md`, which is git-ignored
+because this repository is public. Never place private keys, passwords, or
+Spotify credentials in either file.
 
 ## User decisions and requirements
 
@@ -215,7 +206,7 @@ credentials in this file.
 - New GitHub repository: `git@github.com:JurijFricke/songbattle.git`.
 - Git strategy: clean new `main` and `dev`; preserve original histories in archive branches.
 - Deployment: Oracle Cloud VM, eventually replacing Netlify/Render.
-- VM: `ubuntu@152.70.30.118`, Ubuntu 24.04 LTS Minimal, ARM64/aarch64, 1 CPU, ~6 GB RAM, ~100 GB disk.
+- VM: Ubuntu 24.04 LTS Minimal, ARM64/aarch64, 1 CPU, ~6 GB RAM, ~100 GB disk.
 - Domain: not obtained yet; user plans to find a free student domain in Germany.
 - Production and staging: same VM, separate containers/databases/configuration; staging may wait until DNS exists.
 - Toolchain: current stable LTS only; no alpha/beta. Local development uses Node `26.13.1` and pnpm `12.18.0`.
@@ -245,7 +236,7 @@ credentials in this file.
 Checkouts:
 
 ```text
-macOS    /Users/jurij/projects/songbattle
+macOS    /Users/jurij/dev/songbattle
 Windows  C:\Users\jurij\projects\songbattle
 ```
 
@@ -378,16 +369,16 @@ packages/contracts
   rootless Quadlet units. It is not activated on the VM yet.
 - ARM64 image validation passed on the Oracle VM: `songbattle-api:dev` and
   `songbattle-web:dev` built successfully. The VM checkout is
-  `/home/ubuntu/projects/songbattle`; no services were started.
-- VM checkout relocated from `/home/ubuntu/songbattle` to
-  `/home/ubuntu/projects/songbattle`. Quadlet `EnvironmentFile`/`Volume`
+  `~/projects/songbattle`; no services were started.
+- VM checkout relocated from `~/songbattle` to
+  `~/projects/songbattle`. Quadlet `EnvironmentFile`/`Volume`
   specifiers, `infra/README.md`, and `production.env.example` now use
   `%h/projects/songbattle/...`. Runtime state paths on the VM are
   `~/projects/songbattle/{data,caddy-data,caddy-config,production.env}`.
 - Relocation verified on the VM: checkout fast-forwarded to `ad58b33`, the
   Quadlet units were copied to `~/.config/containers/systemd/` and
   `systemctl --user daemon-reload` expanded `%h/projects/songbattle/...`
-  correctly in both generated units. No stale `/home/ubuntu/songbattle`
+  correctly in both generated units. No stale `~/songbattle`
   reference exists in `~/.config`, `~/.bashrc`, `~/.profile`, crontab, or
   `/etc/systemd/system`. No unit was enabled or started.
 - Open gap closed: the VM images are now tagged both `:dev` and `:latest`, so
@@ -513,6 +504,27 @@ With local backend `.env` credentials configured (never commit or share them):
 - playlist cache was verified in SQLite with 387 cached tracks
 - current Spotify endpoint is `/playlists/{id}/items`; `/tracks` is deprecated
 
+## Architecture
+
+Backend (`apps/backend/src`):
+
+- `server.ts` starts and stops the process; `app.ts` is the composition root and
+  builds the Express app without side effects (tests use it directly).
+- `config.ts` is the only module that reads the environment.
+- `http/` holds routers, input validation, rate limiting and the one error
+  handler. Throw `AppError` (`errors.ts`) to answer with a status and message.
+- `services/` turns a battle source into songs. A `SongSupply` (playlist or
+  curated pool) is the strategy; `song-library.ts` caches all of them alike.
+- `database/` has one module per table group; `domain/` is pure bracket logic;
+  `spotify/` is the API client behind the `SpotifyGateway` interface.
+
+Frontend (`apps/frontend/src`):
+
+- `domain/bracket.ts` is the whole tournament as pure functions.
+- `hooks/` (`useAsync`, `useSession`) and `components/battle/useTournament.ts`
+  hold state; components only render.
+- `components/ui/` holds the shared button, alert, card, field styles.
+
 ## Important known issues/caveats
 
 - Spotify Embed behavior cannot be guaranteed for every account/track. Full
@@ -537,11 +549,10 @@ With local backend `.env` credentials configured (never commit or share them):
   key-only login before production.
 - Oracle Always Free status must be monitored in the OCI console. The design
   avoids paid managed services but cannot guarantee an Oracle billing outcome.
-- The VM has no configured automated off-VM application backup yet. Backup and
-  restore must be implemented and tested before production data matters.
-- Song-cache pruning treats every song ever used in a session as permanently
-  protected, so `SONG_POOL_MAX_SIZE` is not a hard bound while the session tables
-  grow without retention.
+- Daily on-VM backups and the restore steps are in `infra/`. Copies off the VM
+  are still manual.
+- Battle sessions are pruned after `SESSION_RETENTION_DAYS` (30). Songs with
+  statistics stay protected from cache pruning.
 
 ## Next steps, in order
 
@@ -590,7 +601,7 @@ Start from an up-to-date `main` (`pnpm resume`) and create a topic branch
     between matchups, `aria-live` status updates).
 - **VM deployment & manual browser checks:**
   - Complete the manual Spotify Embed matrix (logged-out, Free, Premium).
-  - Fast-forward the Oracle VM checkout (`/home/ubuntu/projects/songbattle`) to
+  - Fast-forward the Oracle VM checkout (`~/projects/songbattle`) to
     `main`, rebuild/retag `:latest` images, create `production.env`, and start
     the Quadlet units.
 

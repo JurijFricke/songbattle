@@ -1,70 +1,123 @@
 import {
+  authSessionSchema,
   battleResponseSchema,
+  errorResponseSchema,
   leaderboardResponseSchema,
+  songStatsSchema,
+  sourceParameters,
+  type AuthSession,
   type BattleResponse,
   type BattleSource,
-  type LeaderboardEntry,
-  songStatsSchema,
+  type LoginRequest,
   type SongStats,
   type VoteRequest,
 } from "@songbattle/contracts";
 
+/** An error whose message is meant to be shown to the player. */
+export class ApiError extends Error {
+  public constructor(
+    message: string,
+    public readonly status?: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export const errorMessage = (error: unknown): string =>
+  error instanceof ApiError
+    ? error.message
+    : "Something went wrong. Please try again.";
+
+/** Fired when the server no longer accepts the login. */
+export const sessionExpiredEvent = "songbattle:session-expired";
+
+const send = async (path: string, init?: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(path, init);
+  } catch {
+    throw new ApiError("Could not reach the server. Check your connection.");
+  }
+};
+
+const toApiError = (status: number, body: unknown): ApiError => {
+  const parsed = errorResponseSchema.safeParse(body);
+  return new ApiError(
+    parsed.success
+      ? parsed.data.error.message
+      : "The server is not responding. Please try again.",
+    status,
+  );
+};
+
 const requestJson = async (
-  input: RequestInfo | URL,
+  path: string,
   init?: RequestInit,
 ): Promise<unknown> => {
-  const response = await fetch(input, init);
+  const response = await send(path, init);
   const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message =
-      typeof body === "object" && body !== null && "error" in body
-        ? JSON.stringify(body.error)
-        : `Request failed with HTTP ${response.status}.`;
-    throw new Error(message);
+  if (response.ok) return body;
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(sessionExpiredEvent));
   }
-  return body;
+  throw toApiError(response.status, body);
 };
+
+const postJson = (path: string, payload?: object): Promise<unknown> =>
+  requestJson(path, {
+    method: "POST",
+    ...(payload
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      : {}),
+  });
 
 export const fetchSongsAPI = async (
   count: number,
   source: BattleSource,
 ): Promise<BattleResponse> => {
-  const params = new URLSearchParams({ count: String(count) });
-  if (source.type === "playlist") params.set("playlistUrl", source.playlistUrl);
-  if (source.type === "decade") params.set("decade", source.decade);
-  if (source.type === "genre") params.set("genre", source.genre);
-  return battleResponseSchema.parse(await requestJson(`/api/songs?${params}`));
+  const query = new URLSearchParams({
+    count: String(count),
+    ...sourceParameters(source),
+  });
+  return battleResponseSchema.parse(await requestJson(`/api/songs?${query}`));
 };
 
 export const saveBattleVoteAPI = async (vote: VoteRequest): Promise<void> => {
-  await requestJson("/api/votes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(vote),
-  });
+  await postJson("/api/votes", vote);
 };
 
 export const completeBattleAPI = async (
   sessionId: string,
   winnerSongId: string,
 ): Promise<void> => {
-  await requestJson(`/api/sessions/${sessionId}/complete`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ winnerSongId }),
-  });
+  await postJson(`/api/sessions/${sessionId}/complete`, { winnerSongId });
 };
 
-export const fetchStatsAPI = async (): Promise<LeaderboardEntry[]> =>
+export const fetchStatsAPI = async (): Promise<SongStats[]> =>
   leaderboardResponseSchema.parse(await requestJson("/api/stats"));
 
 export const fetchSongStatsAPI = async (
   songId: string,
 ): Promise<SongStats | null> => {
-  const response = await fetch(`/api/stats/${songId}`);
-  if (response.status === 404) return null;
-  const body: unknown = await response.json();
-  if (!response.ok)
-    throw new Error(`Statistics request failed with HTTP ${response.status}.`);
-  return songStatsSchema.parse(body);
+  try {
+    return songStatsSchema.parse(await requestJson(`/api/stats/${songId}`));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+};
+
+export const fetchSessionAPI = async (): Promise<AuthSession> =>
+  authSessionSchema.parse(await requestJson("/api/auth/session"));
+
+export const loginAPI = async (
+  credentials: LoginRequest,
+): Promise<AuthSession> =>
+  authSessionSchema.parse(await postJson("/api/auth/login", credentials));
+
+export const logoutAPI = async (): Promise<void> => {
+  await postJson("/api/auth/logout");
 };

@@ -1,0 +1,11 @@
+.failure {
+  display: grid;
+  justify-items: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}

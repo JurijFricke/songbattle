@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-const spotifyIdSchema = z
+// Zod probes for eval, which the site's Content-Security-Policy reports as a
+// violation. Parsing without generated code is fast enough in the browser.
+if ("window" in globalThis) z.config({ jitless: true });
+
+export const spotifyIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9]{22}$/, "Invalid Spotify ID");
 export const decadeSchema = z.enum([
@@ -11,6 +15,34 @@ export const decadeSchema = z.enum([
   "2010s",
   "2020s",
 ]);
+export type Decade = z.infer<typeof decadeSchema>;
+
+export const bracketSizes = [16, 32, 64, 128, 256] as const;
+export type BracketSize = (typeof bracketSizes)[number];
+
+export const genreSchema = z.enum([
+  "pop",
+  "rock",
+  "indie",
+  "hip-hop",
+  "r-n-b",
+  "alternative",
+  "dance",
+  "metal",
+  "german",
+]);
+export type Genre = z.infer<typeof genreSchema>;
+
+export const loginRequestSchema = z.object({
+  username: z.string().min(1).max(100),
+  password: z.string().min(1).max(200),
+});
+export const authSessionSchema = z.object({
+  authRequired: z.boolean(),
+  username: z.string().nullable(),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type AuthSession = z.infer<typeof authSessionSchema>;
 
 export const spotifyEmbedSchema = z.object({
   provider: z.literal("spotify"),
@@ -37,17 +69,37 @@ export const songSchema = z.object({
 export const sourceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("random") }),
   z.object({ type: z.literal("decade"), decade: decadeSchema }),
-  z.object({
-    type: z.literal("genre"),
-    genre: z.string().trim().min(1).max(64),
-  }),
+  z.object({ type: z.literal("genre"), genre: genreSchema }),
   z.object({ type: z.literal("playlist"), playlistUrl: z.url() }),
 ]);
 
-export const battleRequestSchema = z.object({
-  count: z.coerce.number().int().min(16).max(256),
-  source: sourceSchema,
-});
+export type BattleSource = z.infer<typeof sourceSchema>;
+
+export interface SourceChoice {
+  playlistUrl?: string | undefined;
+  decade?: Decade | undefined;
+  genre?: Genre | undefined;
+}
+
+/** A playlist wins over a decade, which wins over a genre. */
+export const toBattleSource = ({
+  playlistUrl,
+  decade,
+  genre,
+}: SourceChoice): BattleSource => {
+  if (playlistUrl) return { type: "playlist", playlistUrl };
+  if (decade) return { type: "decade", decade };
+  if (genre) return { type: "genre", genre };
+  return { type: "random" };
+};
+
+/** The query parameters that describe a source; inverse of toBattleSource. */
+export const sourceParameters = (
+  source: BattleSource,
+): Record<string, string> => {
+  const { type: _type, ...parameters } = source;
+  return parameters;
+};
 
 export const battleResponseSchema = z.object({
   sessionId: z.string().uuid(),
@@ -64,6 +116,10 @@ export const voteRequestSchema = z.object({
   loserSongId: spotifyIdSchema,
 });
 
+export const completionRequestSchema = z.object({
+  winnerSongId: spotifyIdSchema,
+});
+
 export const healthResponseSchema = z.object({
   status: z.enum(["ok", "degraded"]),
   uptimeSeconds: z.number().nonnegative(),
@@ -73,20 +129,6 @@ export const healthResponseSchema = z.object({
   }),
   spotify: z.object({ configured: z.boolean(), authenticated: z.boolean() }),
 });
-
-export const leaderboardEntrySchema = z.object({
-  songId: spotifyIdSchema,
-  title: z.string().min(1),
-  artists: z.array(z.string().min(1)).min(1),
-  wins: z.number().int().nonnegative(),
-  losses: z.number().int().nonnegative(),
-  appearances: z.number().int().nonnegative(),
-  bracketWins: z.number().int().nonnegative(),
-  bracketAppearances: z.number().int().nonnegative(),
-  winRate: z.number().min(0).max(1),
-});
-
-export const leaderboardResponseSchema = z.array(leaderboardEntrySchema);
 
 export const songStatsSchema = z.object({
   songId: spotifyIdSchema,
@@ -100,6 +142,8 @@ export const songStatsSchema = z.object({
   winRate: z.number().min(0).max(1),
 });
 
+export const leaderboardResponseSchema = z.array(songStatsSchema);
+
 export const errorResponseSchema = z.object({
   error: z.object({
     code: z.number().int(),
@@ -110,11 +154,8 @@ export const errorResponseSchema = z.object({
 
 export type SpotifyEmbed = z.infer<typeof spotifyEmbedSchema>;
 export type Song = z.infer<typeof songSchema>;
-export type BattleSource = z.infer<typeof sourceSchema>;
-export type BattleRequest = z.infer<typeof battleRequestSchema>;
 export type BattleResponse = z.infer<typeof battleResponseSchema>;
 export type VoteRequest = z.infer<typeof voteRequestSchema>;
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
-export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
 export type SongStats = z.infer<typeof songStatsSchema>;
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;

@@ -117,7 +117,4 @@ export const songStats = sqliteTable(
 
 export type SongRow = typeof songs.$inferSelect;
 export type NewSongRow = typeof songs.$inferInsert;
-export type PlaylistCacheRow = typeof playlistCache.$inferSelect;
-export type BattleSessionRow = typeof battleSessions.$inferSelect;
-export type BattleVoteRow = typeof battleVotes.$inferSelect;
 export type SongStatsRow = typeof songStats.$inferSelect;

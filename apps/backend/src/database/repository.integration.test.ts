@@ -1,23 +1,22 @@
 import type { Song } from "@songbattle/contracts";
 import { eq } from "drizzle-orm";
-import { migrate } from "drizzle-orm/libsql/migrator";
 import { beforeAll, describe, expect, it } from "vitest";
-import { db, initializeDatabase } from "./client.js";
+import { db, prepareDatabase } from "./client.js";
+import { AppError } from "../errors.js";
 import {
-  BattleVoteError,
   cachePlaylistSongs,
-  completeBattleSession,
-  createBattleSession,
   getCachedPlaylistSongs,
-  getLeaderboard,
+  pruneExpiredPlaylistCache,
+} from "./playlist-cache.js";
+import { completeBattleSession, createBattleSession } from "./sessions.js";
+import {
   getSongCount,
   getSongsByIds,
-  getSongStats,
-  pruneExpiredPlaylistCache,
   pruneSongCache,
-  recordBattleVote,
   saveSongs,
-} from "./repository.js";
+} from "./songs.js";
+import { getLeaderboard, getSongStats } from "./stats.js";
+import { recordBattleVote } from "./votes.js";
 import { battleVotes, playlistCache } from "./schema.js";
 
 // Deterministic 22-character alphanumeric Spotify-style IDs prefixed per file
@@ -69,8 +68,7 @@ const createSession = async (
 };
 
 beforeAll(async () => {
-  await initializeDatabase();
-  await migrate(db, { migrationsFolder: "./drizzle" });
+  await prepareDatabase();
   // Songs 1-3 back every session in this file; the foreign keys on
   // battle_session_songs require them to exist before any session insert.
   await saveSongs([makeSong(1), makeSong(2), makeSong(3)]);
@@ -300,10 +298,10 @@ describe("battle session persistence", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("reports BattleVoteError as its rejection type", async () => {
+  it("reports rejected votes as AppError", async () => {
     await expect(
       recordBattleVote(vote("99999999-9999-4999-8999-999999999999", 1, 1, 2)),
-    ).rejects.toBeInstanceOf(BattleVoteError);
+    ).rejects.toBeInstanceOf(AppError);
   });
 });
 

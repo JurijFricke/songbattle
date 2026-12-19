@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { classNames } from "./ui/class-names";
+import ui from "./ui/ui.module.css";
 import styles from "./Accordion.module.css";
 
 interface AccordionProps {
@@ -10,23 +12,24 @@ const Accordion = ({ title, children }: AccordionProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className={styles.accordion}>
+    <div className={classNames(ui.card, styles.accordion)}>
       <button
         type="button"
-        className={styles.accordionHeader}
+        className={styles.header}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
       >
-        <span className={styles.accordionTitle}>{title}</span>
+        <span className={styles.title}>{title}</span>
         <span
-          className={`${styles.accordionIcon} ${isOpen ? styles.open : ""}`}
+          className={classNames(styles.icon, isOpen && styles.open)}
           aria-hidden="true"
         >
           +
         </span>
       </button>
       <div
-        className={`${styles.accordionContent} ${isOpen ? styles.open : ""}`}
+        className={classNames(styles.content, isOpen && styles.open)}
+        inert={!isOpen}
       >
         {children}
       </div>

@@ -1,0 +1,45 @@
+.arena {
+  container: battle / inline-size;
+}
+
+.roundHeader {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+  text-align: center;
+}
+
+.notice {
+  inline-size: min(100%, 48rem);
+  margin: 0 auto 1rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.loading {
+  display: grid;
+  min-block-size: 12rem;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+.matchup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.versus {
+  justify-self: center;
+  color: var(--color-text-muted);
+  font-size: clamp(1.25rem, 5cqi, 3rem);
+  font-weight: 900;
+}
+
+@container battle (inline-size > 45rem) {
+  .matchup {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    --player-height: 22rem;
+  }
+}

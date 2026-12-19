@@ -1,12 +1,10 @@
+import { spotifyIdSchema } from "@songbattle/contracts";
 import { z } from "zod";
 
 const spotifyImageSchema = z.object({ url: z.url() });
 
 export const spotifyTrackSchema = z.object({
-  id: z
-    .string()
-    .regex(/^[A-Za-z0-9]{22}$/)
-    .nullable(),
+  id: spotifyIdSchema.nullable(),
   name: z.string(),
   type: z.literal("track"),
   is_local: z.boolean().optional(),
@@ -21,18 +19,24 @@ export const spotifyTrackSchema = z.object({
   }),
 });
 
+// One unusable entry (podcast episode, local file, incomplete metadata) must not
+// reject the whole page, so it becomes null and keeps its position.
+const lenientTrackSchema = spotifyTrackSchema.nullable().catch(null);
+
 export const spotifySearchResponseSchema = z.object({
   tracks: z.object({
-    items: z.array(spotifyTrackSchema),
+    items: z.array(lenientTrackSchema),
   }),
 });
 
 export const spotifyPlaylistTracksResponseSchema = z.object({
   items: z.array(
-    z.object({
-      item: spotifyTrackSchema.nullable().optional(),
-      track: spotifyTrackSchema.nullable().optional(),
-    }),
+    z
+      .object({
+        item: lenientTrackSchema.optional(),
+        track: lenientTrackSchema.optional(),
+      })
+      .catch({}),
   ),
   next: z.url().nullable(),
   total: z.number().int().nonnegative(),

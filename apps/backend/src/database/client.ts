@@ -1,36 +1,35 @@
-import "dotenv/config";
 import { mkdirSync } from "node:fs";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
+import { migrate } from "drizzle-orm/libsql/migrator";
+import { config } from "../config.js";
 import * as schema from "./schema.js";
 
-const databaseUrl = process.env.DATABASE_URL ?? "file:./data/songbattle.db";
+const { url, authToken } = config.database;
 
-const ensureLocalDatabaseDirectory = (url: string): void => {
+const ensureLocalDatabaseDirectory = (): void => {
   if (!url.startsWith("file:")) return;
-
-  const rawPath = url.slice("file:".length);
-  const filePath = isAbsolute(rawPath)
-    ? rawPath
-    : resolve(process.cwd(), rawPath);
-  mkdirSync(dirname(filePath), { recursive: true });
+  mkdirSync(dirname(resolve(url.slice("file:".length))), { recursive: true });
 };
 
-ensureLocalDatabaseDirectory(databaseUrl);
-
-const databaseAuthToken = process.env.DATABASE_AUTH_TOKEN;
+ensureLocalDatabaseDirectory();
 
 export const sqliteClient = createClient({
-  url: databaseUrl,
-  ...(databaseAuthToken ? { authToken: databaseAuthToken } : {}),
+  url,
+  ...(authToken ? { authToken } : {}),
 });
 
 export const db = drizzle(sqliteClient, { schema });
 
 export type Database = typeof db;
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+/** Either the database or a running transaction. */
+export type Executor = Database | Transaction;
 
-export const initializeDatabase = async (): Promise<void> => {
+/** Configures the connection and applies pending migrations. */
+export const prepareDatabase = async (): Promise<void> => {
   await sqliteClient.execute("PRAGMA foreign_keys = ON");
   await sqliteClient.execute("PRAGMA journal_mode = WAL");
+  await migrate(db, { migrationsFolder: "./drizzle" });
 };

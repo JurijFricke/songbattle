@@ -1,6 +1,4 @@
-import { migrate } from "drizzle-orm/libsql/migrator";
-import { db, initializeDatabase, sqliteClient } from "./client.js";
+import { prepareDatabase, sqliteClient } from "./client.js";
 
-await initializeDatabase();
-await migrate(db, { migrationsFolder: "./drizzle" });
+await prepareDatabase();
 sqliteClient.close();

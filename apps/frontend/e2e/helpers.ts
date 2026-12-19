@@ -1,12 +1,10 @@
+import type { SongStats as FullSongStats } from "@songbattle/contracts";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
-export interface SongStats {
-  wins: number;
-  losses: number;
-  appearances: number;
-  bracketWins: number;
-  bracketAppearances: number;
-}
+export type SongStats = Pick<
+  FullSongStats,
+  "wins" | "losses" | "appearances" | "bracketWins" | "bracketAppearances"
+>;
 
 export const createEmptyStats = (): SongStats => ({
   wins: 0,

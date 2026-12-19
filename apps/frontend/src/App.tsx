@@ -1,48 +1,40 @@
-import React, { Suspense, lazy } from "react";
-import StartMenu from "./components/StartMenu";
+import { Suspense, lazy, useState } from "react";
+import AppHeader from "./components/AppHeader";
+import AuthGate from "./components/auth/AuthGate";
+import StartMenu from "./components/menu/StartMenu";
+import type { BattleSetup } from "./domain/battle-setup";
 import styles from "./App.module.css";
-import { GameProvider } from "./context/GameContext";
-import { useGame } from "./context/useGame";
 
-const SongBattle = lazy(() => import("./components/SongBattle")); // Lazy load the component
+// The battle pulls in confetti, which the menu does not need.
+const SongBattle = lazy(() => import("./components/battle/SongBattle"));
 
-// This component now decides which view to show based on context
-const AppContent = () => {
-  const { gameStarted } = useGame();
+/** Switches between the menu and a running battle. */
+const Game = () => {
+  const [setup, setSetup] = useState<BattleSetup | null>(null);
 
   return (
-    <>
+    <div className={styles.appContainer}>
       <a className="skipLink" href="#main-content">
         Skip to main content
       </a>
-      <header className={styles.appHeader}>
-        <p className={styles.eyebrow}>Spotify-powered tournament</p>
-        <h1>Song Battle</h1>
-        <p className={styles.subtitle}>
-          Listen first. Choose carefully. Crown a champion.
-        </p>
-      </header>
+      <AppHeader compact={setup !== null} />
       <main id="main-content" className={styles.mainContent} tabIndex={-1}>
-        {gameStarted ? (
+        {setup ? (
           <Suspense fallback={<div role="status">Loading game...</div>}>
-            <SongBattle />
+            <SongBattle setup={setup} onExit={() => setSetup(null)} />
           </Suspense>
         ) : (
-          <StartMenu />
+          <StartMenu onStart={setSetup} />
         )}
       </main>
-    </>
+    </div>
   );
 };
 
-function App() {
-  return (
-    <GameProvider>
-      <div className={styles.appContainer}>
-        <AppContent />
-      </div>
-    </GameProvider>
-  );
-}
+const App = () => (
+  <AuthGate>
+    <Game />
+  </AuthGate>
+);
 
 export default App;

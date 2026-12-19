@@ -1,0 +1,16 @@
+.winner {
+  container: winner / inline-size;
+  display: grid;
+  gap: 1rem;
+  inline-size: min(100%, 48rem);
+  margin-inline: auto;
+}
+
+.winner > h2 {
+  text-align: center;
+}
+
+.playAgain {
+  justify-self: center;
+  margin-block-start: 0.5rem;
+}

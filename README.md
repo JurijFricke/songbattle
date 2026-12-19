@@ -1,38 +1,132 @@
-# SongBattle
+# Song Battle
 
-SongBattle is a Spotify-powered song tournament application. It consists of a
-React web client and a TypeScript API service in a single pnpm workspace.
+A song tournament in the browser. Pick a pool of songs, listen to two at a time
+through Spotify's embedded player, vote, and repeat until one is left. A Hall of
+Fame keeps score across all battles.
 
-## Workspace layout
+## Features
 
-```text
-apps/
-  backend/   TypeScript API service
-  frontend/  React web application
-packages/    Shared contracts and libraries
-```
+- Brackets of 16, 32, 64, 128 or 256 songs.
+- Songs from a random mix, a decade, a genre or a public Spotify playlist.
+- Variety rules: no duplicate releases of a song, and at most two songs per
+  artist unless the pool is too small for that.
+- Match and bracket statistics per song, plus a top ten.
+- Optional login, with users kept in a plain text file.
 
-## Development prerequisites
+## Run it locally
 
-- Node.js 24 LTS or newer supported LTS release below 27
-- pnpm 12.18.0
-- Spotify Web API application credentials for the backend
-
-Install dependencies and run the workspace checks:
+You need Node.js 24–26, pnpm 12.18.0 and a
+[Spotify app](https://developer.spotify.com/dashboard) (client ID and secret).
 
 ```bash
 pnpm install
-pnpm typecheck
-pnpm test
-pnpm build
+cp apps/backend/.env.example apps/backend/.env # add the Spotify credentials
+pnpm dev
 ```
 
-Application-specific development commands are documented in each app once its
-modernized toolchain is complete.
+Open <http://localhost:5173>. The API listens on port 3001, and the web dev
+server forwards `/api` to it. The database is created on first start.
 
-## Deployment
+## Commands
 
-Production deployment targets a single ARM64 Oracle Cloud VM using rootless
-Podman, systemd/Quadlet, Caddy, and a persistent SQLite database. Deployment
-configuration will be added after the application migration and test suite are
-complete.
+| Command                                            | Does                       |
+| -------------------------------------------------- | -------------------------- |
+| `pnpm dev`                                         | Run API and web app        |
+| `pnpm test`                                        | Unit and integration tests |
+| `pnpm lint` / `pnpm typecheck`                     | Static checks              |
+| `pnpm format`                                      | Apply Prettier             |
+| `pnpm build`                                       | Production build           |
+| `pnpm --filter @songbattle/frontend test:e2e:mock` | Browser tests, mocked API  |
+| `pnpm --filter @songbattle/frontend test:e2e`      | Browser test, real Spotify |
+
+Before the first browser test:
+`pnpm --filter @songbattle/frontend exec playwright install chromium`.
+The real-Spotify test expects login to be off.
+
+## How it fits together
+
+```text
+browser ── Caddy ──┬── static React app
+                   └── /api ── Express API ──┬── SQLite
+                                             └── Spotify Web API
+```
+
+```text
+apps/backend/       API: Express, Drizzle, SQLite
+apps/frontend/      web app: React, Vite, CSS modules
+packages/contracts/ Zod schemas and types used by both
+infra/              server setup (Caddy, Quadlet, backup timer)
+scripts/            repository helpers
+```
+
+Backend, in `apps/backend/src`:
+
+| Path        | Responsibility                                              |
+| ----------- | ----------------------------------------------------------- |
+| `server.ts` | Process start, shutdown, daily cleanup                      |
+| `app.ts`    | Wires the parts into an Express app                         |
+| `config.ts` | The only reader of environment variables                    |
+| `http/`     | Routes, input validation, rate limits, error handling       |
+| `auth/`     | Users file, signed session cookie                           |
+| `services/` | Turns a source (playlist or curated pool) into cached songs |
+| `domain/`   | Drawing a bracket from a pool                               |
+| `database/` | Schema and queries, one module per table group              |
+| `spotify/`  | API client and conversion of tracks into songs              |
+
+Frontend, in `apps/frontend/src`: `domain/` holds the tournament as pure
+functions, `hooks/` and `components/battle/useTournament.ts` hold state,
+`services/api.ts` talks to the server, and `components/` render.
+
+## API
+
+All routes need a session when login is on, except health and `/api/auth/*`.
+
+| Route                             | Purpose                                  |
+| --------------------------------- | ---------------------------------------- |
+| `GET /api/songs`                  | Start a battle: `count`, and at most one |
+|                                   | of `playlistUrl`, `decade`, `genre`      |
+| `POST /api/votes`                 | Record one matchup                       |
+| `POST /api/sessions/:id/complete` | Record the bracket winner                |
+| `GET /api/stats`                  | Top ten                                  |
+| `GET /api/stats/:songId`          | One song's record                        |
+| `GET /api/health`                 | Status of API, database and Spotify      |
+| `GET /api/auth/session`           | Whether login is needed, and who you are |
+| `POST /api/auth/login`, `logout`  | Start and end a session                  |
+
+Errors have the form `{ "error": { "code", "message" } }`.
+
+## Configuration
+
+Environment variables, all optional except the Spotify credentials.
+[`apps/backend/.env.example`](apps/backend/.env.example) is the local starting point,
+[`infra/production.env.example`](infra/production.env.example) the server one.
+
+| Variable                                     | Meaning                             |
+| -------------------------------------------- | ----------------------------------- |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify app credentials             |
+| `SPOTIFY_MARKET`                             | Country for results (`DE`)          |
+| `USERS_FILE`                                 | Turns login on; required in         |
+|                                              | production                          |
+| `SESSION_SECRET`                             | Signs cookies; without it a restart |
+|                                              | logs everyone out                   |
+| `DATABASE_URL`                               | SQLite file                         |
+| `PORT`, `CORS_ORIGIN`, `TRUST_PROXY_HOPS`    | HTTP setup                          |
+| `RATE_LIMIT_*`, `SONG_RATE_LIMIT_*`          | Requests allowed per visitor        |
+| `SESSION_RETENTION_DAYS`, `SONG_*`           | How long data and caches are kept   |
+
+The users file has one `username:password` per line. Changes apply immediately;
+removing a user or changing a password ends their sessions. Passwords are stored
+as written, so protect the file and use long random ones.
+
+## Deployment and backups
+
+One ARM64 Ubuntu VM running rootless Podman, with Caddy handling HTTPS. Setup,
+updates, backups and restore are described in [`infra/README.md`](infra/README.md).
+
+## Limits
+
+- Spotify's own editorial playlists cannot be read by other apps.
+- Playlists are read up to 1000 tracks.
+- Players show a preview unless you are signed in to Spotify in the browser.
+
+Planned work is listed in [`ROADMAP.md`](ROADMAP.md).

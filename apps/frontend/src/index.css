@@ -1,4 +1,4 @@
-@layer reset, base, theme, components, utilities;
+@layer base, theme, components;
 
 @layer theme {
   :root {
@@ -98,45 +98,6 @@
 
   .skipLink:focus-visible {
     transform: translateY(0);
-  }
-
-  .progressBar {
-    display: grid;
-    gap: 0.5rem;
-    inline-size: min(100%, 34rem);
-    margin-inline: auto;
-    text-align: center;
-  }
-
-  .progressBarLabel,
-  .progressBarText {
-    color: var(--color-text-muted);
-    font-size: 0.9rem;
-  }
-
-  .progressBarText {
-    font-weight: 700;
-  }
-
-  .progressBarTrack {
-    display: block;
-    inline-size: 100%;
-    block-size: 0.65rem;
-    accent-color: var(--color-accent);
-  }
-}
-
-@layer utilities {
-  .visuallyHidden {
-    position: absolute !important;
-    inline-size: 1px !important;
-    block-size: 1px !important;
-    margin: -1px !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    clip-path: inset(50%) !important;
-    white-space: nowrap !important;
-    border: 0 !important;
   }
 }
 

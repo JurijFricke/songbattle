@@ -1,20 +1,22 @@
 [Unit]
 Description=SongBattle web and Caddy reverse proxy
-Requires=songbattle-network.service songbattle-api.service
-After=songbattle-network.service songbattle-api.service
+Requires=songbattle-api.service
+After=songbattle-api.service
 
 [Container]
 Image=localhost/songbattle-web:latest
 ContainerName=songbattle-web
-Network=songbattle.network
+# Host networking keeps the visitor's address; rootless port forwarding hides it.
+Network=host
+Environment=API_UPSTREAM=127.0.0.1:3001
 EnvironmentFile=%h/projects/songbattle/production.env
-PublishPort=80:80
-PublishPort=443:443
 Volume=%h/projects/songbattle/caddy-data:/data
 Volume=%h/projects/songbattle/caddy-config:/config
 ReadOnly=true
 NoNewPrivileges=true
 DropCapability=ALL
+# The Caddy binary needs this one to start and to bind ports 80 and 443.
+AddCapability=NET_BIND_SERVICE
 
 [Service]
 Restart=on-failure
