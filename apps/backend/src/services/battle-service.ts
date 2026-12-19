@@ -22,7 +22,7 @@ export const createBattleStarter =
     await createBattleSession({
       id: sessionId,
       sourceType: source.type,
-      sourceValue: Object.values(sourceParameters(source))[0],
+      sourceValue: Object.values(sourceParameters(source)).join(" "),
       requestedCount,
       effectiveCount: bracket.effectiveCount,
       songIds: bracket.songs.map((song) => song.id),

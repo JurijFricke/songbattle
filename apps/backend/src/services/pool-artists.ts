@@ -27,6 +27,14 @@ export const hipHopArtists = [
   "Megan Thee Stallion",
   "Lil Wayne",
   "50 Cent",
+  "Run-D.M.C.",
+  "Public Enemy",
+  "Beastie Boys",
+  "LL COOL J",
+  "Eric B. & Rakim",
+  "N.W.A.",
+  "De La Soul",
+  "Salt-N-Pepa",
 ] as const;
 
 export const alternativeArtists = [

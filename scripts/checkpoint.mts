@@ -17,7 +17,13 @@ import {
 } from "./lib/shell.mts";
 
 const contextPath = "CONTEXT.md";
-const gateSteps = ["format:check", "lint", "typecheck", "test", "build"];
+const gateSteps = [
+  "format:check",
+  "lint",
+  "typecheck",
+  "test:coverage",
+  "build",
+];
 
 const runGate = (): void => {
   for (const step of gateSteps) {

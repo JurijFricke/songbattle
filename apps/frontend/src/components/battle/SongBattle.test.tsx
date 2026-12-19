@@ -19,7 +19,7 @@ const failure = () =>
 const renderBattle = (onExit = vi.fn()) =>
   render(
     <SongBattle
-      setup={{ songCount: 16, source: { type: "random" } }}
+      setup={{ songCount: 16, source: { type: "curated" } }}
       onExit={onExit}
     />,
   );

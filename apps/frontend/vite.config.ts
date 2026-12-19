@@ -24,6 +24,11 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       setupFiles: "./src/test/setup.ts",
       include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      coverage: {
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/index.tsx"],
+        thresholds: { lines: 95, functions: 90, statements: 95, branches: 85 },
+      },
     },
   };
 });

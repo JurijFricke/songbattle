@@ -18,7 +18,7 @@ describe("frontend API client", () => {
       ),
     );
 
-    const result = await fetchSongsAPI(16, { type: "random" });
+    const result = await fetchSongsAPI(16, { type: "curated" });
     expect(result.sessionId).toBe("00000000-0000-4000-8000-000000000000");
     expect(result.effectiveCount).toBe(16);
   });
@@ -34,7 +34,7 @@ describe("frontend API errors", () => {
   it("shows the server's message rather than raw JSON", async () => {
     respond(JSON.stringify({ error: { code: 422, message: "Too few." } }), 422);
 
-    await expect(fetchSongsAPI(16, { type: "random" })).rejects.toThrow(
+    await expect(fetchSongsAPI(16, { type: "curated" })).rejects.toThrow(
       /^Too few\.$/,
     );
   });
@@ -42,7 +42,7 @@ describe("frontend API errors", () => {
   it("stays readable when a proxy answers with no JSON", async () => {
     respond("<html>Bad gateway</html>", 502);
 
-    await expect(fetchSongsAPI(16, { type: "random" })).rejects.toThrow(
+    await expect(fetchSongsAPI(16, { type: "curated" })).rejects.toThrow(
       "The server is not responding",
     );
   });
@@ -50,7 +50,7 @@ describe("frontend API errors", () => {
   it("explains a network failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("x")));
 
-    await expect(fetchSongsAPI(16, { type: "random" })).rejects.toThrow(
+    await expect(fetchSongsAPI(16, { type: "curated" })).rejects.toThrow(
       "Could not reach the server",
     );
   });

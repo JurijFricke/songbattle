@@ -75,12 +75,24 @@ curl http://127.0.0.1:3001/api/health
 
 ## Update
 
+The server only ever runs `main`:
+
 ```bash
-cd ~/projects/songbattle && git pull --ff-only
-podman build -f apps/backend/Dockerfile -t localhost/songbattle-api:latest .
-podman build -f apps/frontend/Dockerfile -t localhost/songbattle-web:latest .
+~/projects/songbattle/infra/deploy.sh
+```
+
+The script switches to `main`, pulls, builds both images and restarts the
+services. It keeps the images it replaces, so to roll back:
+
+```bash
+for name in api web; do
+  podman tag localhost/songbattle-$name:previous localhost/songbattle-$name:latest
+done
 systemctl --user restart songbattle-api.service songbattle-web.service
 ```
+
+The script does not copy changes to `quadlet/` or `systemd/`; repeat the copy
+commands above and run `systemctl --user daemon-reload`.
 
 ## Logins
 

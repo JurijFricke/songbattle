@@ -42,8 +42,14 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Unit tests
-        run: pnpm test
+      - name: Unit and integration tests with coverage thresholds
+        run: pnpm test:coverage
 
       - name: Production build
         run: pnpm build
+
+      - name: Install the test browser
+        run: pnpm --filter @songbattle/frontend exec playwright install --with-deps chromium
+
+      - name: Browser tests against a mocked API
+        run: pnpm --filter @songbattle/frontend test:e2e:mock

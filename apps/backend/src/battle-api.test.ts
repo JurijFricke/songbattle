@@ -59,14 +59,18 @@ describe("API routes", () => {
     expect(response.body).toHaveProperty("spotify.configured");
   });
 
-  it("rejects conflicting song source parameters", async () => {
-    const response = await request(app).get(
-      "/api/songs?count=16&decade=1990s&genre=rock",
-    );
+  it.each(["decade=1990s", "genre=rock", "decade=1990s&genre=rock"])(
+    "rejects a playlist combined with %s",
+    async (filters) => {
+      const playlist = "https://open.spotify.com/playlist/abc";
+      const response = await request(app).get(
+        `/api/songs?count=16&playlistUrl=${playlist}&${filters}`,
+      );
 
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe(400);
-  });
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe(400);
+    },
+  );
 
   describe("battle lifecycle over HTTP", () => {
     let sessionId: string;
@@ -76,7 +80,7 @@ describe("API routes", () => {
       sessionId = randomUUID();
       await createBattleSession({
         id: sessionId,
-        sourceType: "random",
+        sourceType: "curated",
         requestedCount: 3,
         effectiveCount: 3,
         songIds: [songId(1), songId(2), songId(3)],
@@ -231,7 +235,7 @@ describe("API routes", () => {
       const openSessionId = randomUUID();
       await createBattleSession({
         id: openSessionId,
-        sourceType: "random",
+        sourceType: "curated",
         requestedCount: 1,
         effectiveCount: 1,
         songIds: [songId(3)],

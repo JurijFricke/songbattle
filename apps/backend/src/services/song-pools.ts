@@ -61,31 +61,43 @@ export interface SongPool {
   releaseYears?: readonly [number, number];
 }
 
-export type CuratedSource = Exclude<BattleSource, { type: "playlist" }>;
+export type CuratedSource = Extract<BattleSource, { type: "curated" }>;
 
-const decadeGenres = ["genre:pop", "genre:rock", "genre:soul", "genre:dance"];
+// Without a genre, a decade is sampled across these.
+const decadeQueries: readonly PoolQuery[] = [
+  "genre:pop",
+  "genre:rock",
+  "genre:soul",
+  "genre:dance",
+].map((query) => filterQuery(query, 4));
 
-const decadePool = (decade: Decade): SongPool => {
+const queriesFor = ({ decade, genre }: CuratedSource): readonly PoolQuery[] => {
+  if (genre) return genrePools[genre];
+  return decade ? decadeQueries : randomPool;
+};
+
+const keyFor = ({ decade, genre }: CuratedSource): string => {
+  const filters = [
+    ...(genre ? [`genre:${genre}`] : []),
+    ...(decade ? [`decade:${decade}`] : []),
+  ];
+  return `${poolKeyPrefix}${filters.join(":") || "random"}`;
+};
+
+const limitToDecade = (pool: SongPool, decade: Decade): SongPool => {
   const start = Number.parseInt(decade, 10);
   const end = start + 9;
-  const yearRange = `${start}-${end}`;
   return {
-    key: `${poolKeyPrefix}decade:${decade}`,
+    ...pool,
     releaseYears: [start, end],
-    queries: decadeGenres.map((query) => ({ query, yearRange, pages: 4 })),
+    queries: pool.queries.map((query) => ({
+      ...query,
+      yearRange: `${start}-${end}`,
+    })),
   };
 };
 
 export const poolFor = (source: CuratedSource): SongPool => {
-  switch (source.type) {
-    case "genre":
-      return {
-        key: `${poolKeyPrefix}genre:${source.genre}`,
-        queries: genrePools[source.genre],
-      };
-    case "decade":
-      return decadePool(source.decade);
-    case "random":
-      return { key: `${poolKeyPrefix}random`, queries: randomPool };
-  }
+  const pool = { key: keyFor(source), queries: queriesFor(source) };
+  return source.decade ? limitToDecade(pool, source.decade) : pool;
 };
