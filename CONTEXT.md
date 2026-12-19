@@ -12,6 +12,8 @@ file, which git ignores.
 
 GitHub Flow: `main` is the only long-lived branch and is what the server runs.
 Work on a short-lived branch and merge it through a pull request once CI passes.
+The `archive/*` branches only preserve the history of the two repositories this
+one replaced.
 
 - `pnpm resume` fetches, fast-forwards and installs if needed.
 - `pnpm checkpoint "type(scope): message"` runs the checks, logs below, commits
