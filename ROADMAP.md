@@ -4,13 +4,13 @@ Goal: a polished, working version at `songbattle.jurijfricke.me`, showcased on
 jurijfricke.me. Based on a review on 2026-12-19: code read, checks run, and one
 full 16-song bracket played locally on a copy of the database.
 
-## Decide first: Spotify policy
+## Spotify policy
 
 The [Spotify Developer Policy](https://developer.spotify.com/policy) says not to
 create a game, including trivia quizzes, on the Spotify platform. A song
 tournament could be read as a game, so a public deployment risks losing API
-access. Options: accept the risk, ask Spotify, or move to another music source
-(its terms would need the same check).
+access. Decided 2026-12-19: accept the risk and keep the app behind a login.
+This limits who sees it but does not make it compliant.
 
 ## Milestones, most important first
 
@@ -41,14 +41,12 @@ access. Options: accept the risk, ask Spotify, or move to another music source
 
 ### M4. Deploy
 
-- [ ] DNS record for `songbattle.jurijfricke.me` (none today).
-- [x] Images rebuilt on the VM and unit files installed (2026-12-19).
-- [ ] Create `production.env`, start the units, verify HTTPS through
-      Cloudflare, enable the backup timer.
-- [ ] Build and start both images in CI, so a broken image is caught.
-- [ ] Run the mocked browser test in CI, then deploy from `main`.
-- [ ] Check playback logged out (embeds showed "Preview"), Free and Premium, on
-      a real phone and in Safari.
+- [x] Services running on the VM behind a login (`config/users.txt` there),
+      daily backup timer enabled, ports 80 and 443 open.
+- [ ] DNS record for `songbattle.jurijfricke.me`, then HTTPS through Cloudflare.
+- [ ] Run the browser tests and build both images in CI.
+- [ ] Check playback logged out of Spotify (embeds showed "Preview"), Free and
+      Premium, on a real phone and in Safari.
 
 ### M5. Better to play
 

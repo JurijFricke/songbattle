@@ -55,6 +55,15 @@ echo 'net.ipv4.ip_unprivileged_port_start=80' | sudo tee /etc/sysctl.d/99-songba
 sudo sysctl --system
 ```
 
+Oracle's Ubuntu images reject everything but SSH before the `ufw` rules are
+reached. Allow the web ports in `/etc/iptables/rules.v4`, directly after the
+port 22 line, then load them with
+`sudo iptables-restore < /etc/iptables/rules.v4` and `sudo ufw reload`:
+
+```text
+-A INPUT -p tcp -m state --state NEW -m multiport --dports 80,443 -j ACCEPT
+```
+
 Start (the units also start at boot):
 
 ```bash
