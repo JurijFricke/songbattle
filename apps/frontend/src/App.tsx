@@ -1,4 +1,5 @@
 import React, { Suspense, lazy } from "react";
+import AuthGate from "./components/AuthGate";
 import StartMenu from "./components/StartMenu";
 import styles from "./App.module.css";
 import { GameProvider } from "./context/GameContext";
@@ -15,12 +16,16 @@ const AppContent = () => {
       <a className="skipLink" href="#main-content">
         Skip to main content
       </a>
-      <header className={styles.appHeader}>
-        <p className={styles.eyebrow}>Spotify-powered tournament</p>
+      <header className={gameStarted ? styles.compactHeader : styles.appHeader}>
+        {!gameStarted && (
+          <p className={styles.eyebrow}>Spotify-powered tournament</p>
+        )}
         <h1>Song Battle</h1>
-        <p className={styles.subtitle}>
-          Listen first. Choose carefully. Crown a champion.
-        </p>
+        {!gameStarted && (
+          <p className={styles.subtitle}>
+            Listen first. Choose carefully. Crown a champion.
+          </p>
+        )}
       </header>
       <main id="main-content" className={styles.mainContent} tabIndex={-1}>
         {gameStarted ? (
@@ -37,11 +42,13 @@ const AppContent = () => {
 
 function App() {
   return (
-    <GameProvider>
-      <div className={styles.appContainer}>
-        <AppContent />
-      </div>
-    </GameProvider>
+    <AuthGate>
+      <GameProvider>
+        <div className={styles.appContainer}>
+          <AppContent />
+        </div>
+      </GameProvider>
+    </AuthGate>
   );
 }
 

@@ -1,5 +1,6 @@
 .container {
-  padding: 1rem;
+  container: fame / inline-size;
+  padding: 0.25rem;
   color: var(--color-text);
 }
 
@@ -11,12 +12,11 @@
   padding: 0;
 }
 
+/* The record sits under the song until there is room for a third column. */
 .leaderboardList li {
-  display: flex;
-  align-items: center;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
   align-items: center;
   padding-block: 0.75rem;
   border-block-end: 1px solid var(--color-border);
@@ -34,6 +34,7 @@
 }
 
 .songInfo {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -50,7 +51,19 @@
 }
 
 .wins {
-  font-size: 1.1rem;
+  grid-column: 2;
+  text-align: start;
+  font-size: 0.95rem;
   font-weight: bold;
   color: var(--color-accent-strong);
+}
+
+@container fame (inline-size > 30rem) {
+  .leaderboardList li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .wins {
+    grid-column: auto;
+  }
 }

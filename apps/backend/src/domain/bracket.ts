@@ -1,6 +1,4 @@
-import type { Song } from "@songbattle/contracts";
-
-export const allowedBracketSizes = [16, 32, 64, 128, 256] as const;
+import { bracketSizes, type Song } from "@songbattle/contracts";
 
 const at = <T>(items: readonly T[], index: number): T => {
   const value = items[index];
@@ -34,7 +32,7 @@ const normalizeTitle = (title: string): string =>
       /\s*[-–]\s*.*?(remaster|live|remix|edit|version|radio|acoustic).*$/gi,
       "",
     )
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{N}_\s]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -77,7 +75,7 @@ export const selectBracket = (
     if (selected.length >= requestedCount) break;
   }
 
-  const effectiveCount = [...allowedBracketSizes]
+  const effectiveCount = [...bracketSizes]
     .reverse()
     .find((size) => size <= selected.length);
   if (!effectiveCount) {

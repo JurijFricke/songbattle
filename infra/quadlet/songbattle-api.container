@@ -7,11 +7,20 @@ After=songbattle-network.service
 Image=localhost/songbattle-api:latest
 ContainerName=songbattle-api
 Network=songbattle.network
+# Only the web container on this host can reach the API.
+PublishPort=127.0.0.1:3001:3001
+# The container's "node" user is you, so it can read users.txt and you can read
+# the database and backups.
+UserNS=keep-id:uid=1000,gid=1000
 EnvironmentFile=%h/projects/songbattle/production.env
 Environment=NODE_ENV=production
 Environment=PORT=3001
 Environment=DATABASE_URL=file:/data/songbattle.db
+# Caddy is the one proxy in front of the API.
+Environment=TRUST_PROXY_HOPS=1
 Volume=%h/projects/songbattle/data:/data
+Volume=%h/projects/songbattle/config:/config:ro
+Environment=USERS_FILE=/config/users.txt
 ReadOnly=false
 NoNewPrivileges=true
 DropCapability=ALL

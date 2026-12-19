@@ -17,15 +17,55 @@
   color: var(--color-text-muted);
 }
 
+.arena {
+  container: battle / inline-size;
+}
+
+.roundHeader {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+  text-align: center;
+}
+
+.notice {
+  inline-size: min(100%, 48rem);
+  margin: 0 auto 1rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.failure {
+  display: grid;
+  justify-items: center;
+}
+
+.failureActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.secondaryButton {
+  min-block-size: 3.25rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
 .songBattleContainer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: center;
-  container: battle / inline-size;
 }
 
 .songPanel {
+  box-sizing: border-box;
   display: grid;
   gap: 0.9rem;
   min-inline-size: 0;
@@ -77,6 +117,7 @@
 }
 
 .winnerSection {
+  container: winner / inline-size;
   display: grid;
   gap: 1rem;
   inline-size: min(100%, 48rem);
@@ -99,7 +140,6 @@
 }
 
 .winnerCard {
-  container: winner / inline-size;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -185,6 +225,7 @@
 @container battle (inline-size > 45rem) {
   .songBattleContainer {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    --player-height: 22rem;
   }
 }
 

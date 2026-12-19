@@ -3,8 +3,9 @@ import type { RequestHandler } from "express";
 import { Router } from "express";
 import { z } from "zod";
 import {
-  battleRequestSchema,
-  errorResponseSchema,
+  bracketSizes,
+  decadeSchema,
+  genreSchema,
   sourceSchema,
   voteRequestSchema,
 } from "@songbattle/contracts";
@@ -17,6 +18,7 @@ import {
   BattleVoteError,
   recordBattleVote,
 } from "./database/repository.js";
+import { AppError } from "./errors.js";
 import { SpotifyApiError } from "./spotify/client.js";
 import { resolveBattleSongs, spotifyClient } from "./services/song-service.js";
 
@@ -26,14 +28,12 @@ const battleQuerySchema = z
       .number()
       .int()
       .refine(
-        (value) => [16, 32, 64, 128, 256].includes(value),
+        (value) => (bracketSizes as readonly number[]).includes(value),
         "Invalid bracket size.",
       ),
     playlistUrl: z.url().optional(),
-    decade: z
-      .enum(["1970s", "1980s", "1990s", "2000s", "2010s", "2020s"])
-      .optional(),
-    genre: z.string().trim().min(1).max(64).optional(),
+    decade: decadeSchema.optional(),
+    genre: genreSchema.optional(),
   })
   .superRefine((query, context) => {
     const selectedSources = [
@@ -200,73 +200,57 @@ apiRouter.get(
   }),
 );
 
+const failure = (
+  status: number,
+  message: string,
+  details?: unknown,
+): { status: number; body: unknown } => ({
+  status,
+  body: {
+    error: {
+      code: status,
+      message,
+      ...(details === undefined ? {} : { details }),
+    },
+  },
+});
+
 export const formatError = (
   error: unknown,
 ): { status: number; body: unknown } => {
-  if (error instanceof BattleVoteError) {
-    return {
-      status: error.status,
-      body: { error: { code: error.status, message: error.message } },
-    };
+  if (error instanceof BattleVoteError || error instanceof AppError) {
+    return failure(error.status, error.message);
   }
-  if (error instanceof SpotifyApiError && error.status === 404) {
-    return {
-      status: 404,
-      body: {
-        error: {
-          code: 404,
-          message:
-            "The Spotify playlist or content was not found or is unavailable.",
-        },
-      },
-    };
-  }
-  if (error instanceof SpotifyApiError && error.status === 403) {
-    return {
-      status: 502,
-      body: {
-        error: {
-          code: 502,
-          message:
-            "Spotify refused access to this content in the configured market.",
-        },
-      },
-    };
-  }
-  if (error instanceof SpotifyApiError && error.status === 429) {
-    return {
-      status: 503,
-      body: {
-        error: {
-          code: 503,
-          message: "Spotify is temporarily rate-limiting requests.",
-          details: { retryAfterSeconds: error.retryAfterSeconds },
-        },
-      },
-    };
+  if (error instanceof SpotifyApiError) {
+    if (error.status === 404) {
+      return failure(
+        404,
+        "Spotify could not find that playlist. It may be private, or one of Spotify's own editorial playlists, which other apps cannot read.",
+      );
+    }
+    if (error.status === 429) {
+      return failure(503, "Spotify is busy right now. Try again shortly.", {
+        retryAfterSeconds: error.retryAfterSeconds,
+      });
+    }
+    return failure(
+      502,
+      "Spotify did not allow this request. Try another source.",
+    );
   }
   if (error instanceof z.ZodError) {
-    return {
-      status: 400,
-      body: {
-        error: {
-          code: 400,
-          message: "Invalid request.",
-          details: error.flatten(),
-        },
-      },
-    };
+    return failure(400, "Invalid request.", error.flatten());
   }
-  return {
-    status: 503,
-    body: {
-      error: {
-        code: 503,
-        message: error instanceof Error ? error.message : "Request failed.",
-      },
-    },
-  };
+  // Body parser errors carry a 4xx status.
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number" &&
+    error.status >= 400 &&
+    error.status < 500
+  ) {
+    return failure(error.status, "Invalid request.");
+  }
+  return failure(500, "Something went wrong. Please try again.");
 };
-
-void battleRequestSchema;
-void errorResponseSchema;

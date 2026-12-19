@@ -37,4 +37,14 @@ describe("selectBracket", () => {
   it("rejects sources that cannot fill the minimum bracket", () => {
     expect(() => selectBracket(songs(8), 16, false)).toThrow(/minimum 16/i);
   });
+
+  it("keeps different non-Latin titles by one artist apart", () => {
+    const pool = songs(16).map((song, index) => ({
+      ...song,
+      artists: ["Artist"],
+      title: `曲${String.fromCharCode(0x4e00 + index)}`,
+    }));
+
+    expect(selectBracket(pool, 16, true).effectiveCount).toBe(16);
+  });
 });

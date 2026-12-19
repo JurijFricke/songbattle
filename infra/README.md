@@ -31,49 +31,92 @@ beside it so a `git pull` never touches data:
 Quadlet units reference these through `%h/projects/songbattle/...`, so the
 checkout path and the state path must stay in sync.
 
-## Install Quadlet units on the VM
+## Install on the VM
 
 ```bash
 cd ~/projects/songbattle
-mkdir -p ~/.config/containers/systemd
-mkdir -p ~/projects/songbattle/data
+mkdir -p ~/.config/containers/systemd ~/.config/systemd/user
+mkdir -p data config caddy-data caddy-config
 cp infra/quadlet/* ~/.config/containers/systemd/
-cp infra/production.env.example ~/projects/songbattle/production.env
-chmod 600 ~/projects/songbattle/production.env
+cp infra/systemd/* ~/.config/systemd/user/
+cp infra/production.env.example production.env
+cp infra/users.example.txt config/users.txt
+chmod 600 production.env config/users.txt
+loginctl enable-linger "$USER"
 ```
 
-Fill `~/projects/songbattle/production.env` with the Spotify credentials and the
-actual production domain before starting services. Never commit that file.
+Fill in `production.env` (Spotify credentials, domain, `SESSION_SECRET`) and add
+logins to `config/users.txt`. Never commit either file.
 
-Reload and start:
-
-```bash
-systemctl --user daemon-reload
-systemctl --user enable --now songbattle-api.service
-systemctl --user enable --now songbattle-web.service
-```
-
-Inspect:
+The web container uses the host network, so allow unprivileged ports from 80:
 
 ```bash
-systemctl --user status songbattle-api.service songbattle-web.service
-podman ps
-curl http://127.0.0.1/api/health
-```
-
-## Domain and privileged ports
-
-The web Quadlet publishes port 80. Rootless Podman may require the host policy
-to permit unprivileged binding to ports below 1024. Configure that explicitly
-on the VM only after confirming the domain and deployment plan:
-
-```bash
-sudo sysctl net.ipv4.ip_unprivileged_port_start=80
 echo 'net.ipv4.ip_unprivileged_port_start=80' | sudo tee /etc/sysctl.d/99-songbattle-ports.conf
 sudo sysctl --system
 ```
 
-The web unit publishes both 80 and 443 and persists Caddy certificates under
-`~/projects/songbattle/caddy-data` and `~/projects/songbattle/caddy-config`. Do
-not expose production until DNS, HTTPS, backups, and rollback have been
-verified.
+Start (the units also start at boot):
+
+```bash
+systemctl --user daemon-reload
+systemctl --user start songbattle-api.service songbattle-web.service
+systemctl --user enable --now songbattle-backup.timer
+curl http://127.0.0.1:3001/api/health
+```
+
+## Update
+
+```bash
+cd ~/projects/songbattle && git pull --ff-only
+podman build -f apps/backend/Dockerfile -t localhost/songbattle-api:latest .
+podman build -f apps/frontend/Dockerfile -t localhost/songbattle-web:latest .
+systemctl --user restart songbattle-api.service songbattle-web.service
+```
+
+## Logins
+
+Edit `~/projects/songbattle/config/users.txt`. Removing a line or changing a
+password ends that person's sessions.
+
+## Domain and HTTPS
+
+Point an `A` record for `SONGBATTLE_DOMAIN` at the VM. With Cloudflare, create
+it as **DNS only** first so Caddy can obtain its certificate, then switch to
+**Proxied** with SSL mode **Full (strict)**. If the certificate is slow to
+appear, restart `songbattle-web.service`.
+
+## Visitor addresses
+
+The API limits requests per visitor. Caddy takes the address from
+`CF-Connecting-IP` only when the request comes from a Cloudflare range, and
+passes that single address to the API (`TRUST_PROXY_HOPS=1`). Refresh the ranges
+in `caddy/Caddyfile` from <https://www.cloudflare.com/ips/> if Cloudflare
+changes them.
+
+## Backups
+
+The API writes a consistent copy of the database to `data/backups`, keeping the
+newest 14. Enable the daily timer:
+
+```bash
+systemctl --user enable --now songbattle-backup.timer
+```
+
+Run one now with `systemctl --user start songbattle-backup.service`.
+
+These copies are on the same disk as the database. Copy them off the VM
+regularly, from your own machine:
+
+```bash
+scp -r <vm>:projects/songbattle/data/backups ./songbattle-backups
+```
+
+### Restore
+
+```bash
+systemctl --user stop songbattle-web.service songbattle-api.service
+cd ~/projects/songbattle/data
+cp backups/songbattle-<timestamp>.db songbattle.db
+rm -f songbattle.db-wal songbattle.db-shm
+systemctl --user start songbattle-api.service songbattle-web.service
+```

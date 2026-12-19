@@ -1,0 +1,4 @@
+# Copy to ~/projects/songbattle/config/users.txt on the server, then chmod 600.
+# One "username:password" per line. Changes apply immediately, no restart.
+# Use long random passwords; the file holds them as written.
+# alice:replace-with-a-long-password

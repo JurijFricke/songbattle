@@ -48,12 +48,14 @@ export class SpotifyClient {
   public async searchTracks(
     query: string,
     yearRange?: string,
+    offset = 0,
   ): Promise<SpotifySearchResponse> {
     const searchQuery = yearRange ? `${query} year:${yearRange}` : query;
     const url = new URL(`${spotifyApiBaseUrl}/search`);
     url.searchParams.set("q", searchQuery);
     url.searchParams.set("type", "track");
     url.searchParams.set("limit", "50");
+    url.searchParams.set("offset", String(offset));
     url.searchParams.set("market", this.options.market);
     return this.request(url, spotifySearchResponseSchema);
   }
@@ -121,7 +123,16 @@ export class SpotifyClient {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
 
-      if (response.ok) return schema.parse(await response.json());
+      if (response.ok) {
+        try {
+          return schema.parse(await response.json());
+        } catch {
+          throw new SpotifyApiError(
+            "Spotify returned an unexpected response.",
+            502,
+          );
+        }
+      }
 
       const retryAfterHeader = response.headers.get("retry-after");
       const retryAfterSeconds = retryAfterHeader

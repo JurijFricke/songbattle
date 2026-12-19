@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, lte, notLike, sql } from "drizzle-orm";
 import type { LeaderboardEntry, Song } from "@songbattle/contracts";
 import { db } from "./client.js";
 import { config } from "../config.js";
@@ -98,32 +98,6 @@ export const saveSongs = async (
     });
 };
 
-const selectSongs = async (
-  conditions: ReturnType<typeof and> | undefined,
-  limit: number,
-): Promise<Song[]> => {
-  const rows = await db
-    .select()
-    .from(songs)
-    .where(conditions)
-    .orderBy(sql`RANDOM()`)
-    .limit(limit);
-  return rows.map(rowToSong);
-};
-
-export const getRandomSongs = (limit: number): Promise<Song[]> =>
-  selectSongs(undefined, limit);
-
-export const getSongsByReleaseYear = (
-  startYear: number,
-  endYear: number,
-  limit: number,
-): Promise<Song[]> =>
-  selectSongs(
-    and(gte(songs.releaseYear, startYear), lte(songs.releaseYear, endYear)),
-    limit,
-  );
-
 export const getSongCount = async (): Promise<number> => {
   const rows = await db.select({ count: sql<number>`count(*)` }).from(songs);
   return rows[0]?.count ?? 0;
@@ -146,11 +120,12 @@ export const getSongsByIds = async (
 
 export const getCachedPlaylistSongs = async (
   playlistId: string,
+  { allowExpired = false } = {},
 ): Promise<Song[] | null> => {
   const row = await db.query.playlistCache.findFirst({
     where: eq(playlistCache.playlistId, playlistId),
   });
-  if (!row || row.expiresAt <= now()) return null;
+  if (!row || (!allowExpired && row.expiresAt <= now())) return null;
 
   try {
     const ids: unknown = JSON.parse(row.trackIdsJson);
@@ -192,7 +167,15 @@ export const cachePlaylistSongs = async (
 };
 
 export const pruneExpiredPlaylistCache = async (): Promise<void> => {
-  await db.delete(playlistCache).where(lte(playlistCache.expiresAt, now()));
+  // Expired "pool:" entries are kept as a fallback for when Spotify is down.
+  await db
+    .delete(playlistCache)
+    .where(
+      and(
+        lte(playlistCache.expiresAt, now()),
+        notLike(playlistCache.playlistId, "pool:%"),
+      ),
+    );
 };
 
 export const pruneSongCache = async (
@@ -222,6 +205,30 @@ export const pruneSongCache = async (
     ),
   );
   return removable.length;
+};
+
+/**
+ * Deletes old sessions with their songs and votes. Aggregated statistics live in
+ * song_stats and are not affected.
+ */
+export const pruneBattleSessions = async (cutoff: number): Promise<number> => {
+  const expired = db
+    .select({ id: battleSessions.id })
+    .from(battleSessions)
+    .where(lt(battleSessions.startedAt, cutoff));
+  return db.transaction(async (transaction) => {
+    await transaction
+      .delete(battleVotes)
+      .where(inArray(battleVotes.sessionId, expired));
+    await transaction
+      .delete(battleSessionSongs)
+      .where(inArray(battleSessionSongs.sessionId, expired));
+    const deleted = await transaction
+      .delete(battleSessions)
+      .where(lt(battleSessions.startedAt, cutoff))
+      .returning({ id: battleSessions.id });
+    return deleted.length;
+  });
 };
 
 export interface NewBattleSession {

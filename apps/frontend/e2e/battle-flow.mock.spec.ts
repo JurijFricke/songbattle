@@ -122,6 +122,11 @@ const installMockBackend = async (page: Page): Promise<MockBackend> => {
     const { pathname, searchParams } = new URL(request.url());
     const method = request.method();
 
+    if (method === "GET" && pathname === "/api/auth/session") {
+      await json(route, { authRequired: false, username: null });
+      return;
+    }
+
     if (method === "GET" && pathname === "/api/songs") {
       backend.songCountParams.push(searchParams.get("count") ?? "");
       await json(route, {
@@ -353,4 +358,155 @@ test("plays a deterministic bracket against a mocked API", async ({ page }) => {
   await page.getByRole("button", { name: "Hall of Fame" }).click();
   await expect(page.getByText("Mock Song 1", { exact: true })).toBeVisible();
   await expect(page.getByText("1 bracket · 4 match wins")).toBeVisible();
+});
+
+const box = async (page: Page, selector: string, index = 0) => {
+  const bounds = await page.locator(selector).nth(index).boundingBox();
+  if (!bounds) throw new Error(`${selector} is not visible.`);
+  return bounds;
+};
+
+const playerSelector = 'iframe[title^="Spotify player for"]';
+
+test("shows both contenders side by side on one desktop screen", async ({
+  page,
+}) => {
+  await installMockBackend(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+
+  // The menu has two columns on a wide screen.
+  const form = await box(page, "form");
+  const fame = await box(page, "aside");
+  expect(fame.x).toBeGreaterThan(form.x + form.width);
+
+  await page.getByRole("button", { name: /start battle/i }).click();
+  await expect(page.locator(playerSelector)).toHaveCount(2);
+  const first = await box(page, playerSelector, 0);
+  const second = await box(page, playerSelector, 1);
+  expect(second.x).toBeGreaterThan(first.x + first.width);
+  expect(second.y).toBe(first.y);
+
+  for (const button of await page.getByRole("button", { name: "Vote" }).all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("fits both contenders on a phone without sideways scrolling", async ({
+  page,
+}) => {
+  await installMockBackend(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const overflow = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  await page.getByRole("button", { name: /start battle/i }).click();
+  await expect(page.locator(playerSelector)).toHaveCount(2);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  for (const button of await page.getByRole("button", { name: "Vote" }).all()) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("keeps the Hall of Fame dark in dark mode", async ({ page }) => {
+  await installMockBackend(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+
+  const toggle = page.getByRole("button", { name: "Hall of Fame" });
+  await expect(toggle).toHaveCSS("background-color", "rgb(26, 40, 64)");
+  await expect(toggle.locator("..")).toHaveCSS(
+    "background-color",
+    "rgb(19, 29, 46)",
+  );
+});
+
+test("explains a failed start and returns to the menu", async ({ page }) => {
+  await installMockBackend(page);
+  await page.route("**/api/songs**", (route) =>
+    errorJson(route, 422, "Not enough playable tracks."),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /start battle/i }).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "Not enough playable tracks.",
+  );
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your battle" }),
+  ).toBeVisible();
+});
+
+test("keeps long Hall of Fame entries readable on a phone", async ({
+  page,
+}) => {
+  await installMockBackend(page);
+  await page.route("**/api/stats", (route) =>
+    json(route, [
+      {
+        songId: songId(1),
+        title: "A Very Long Song Title That Goes On (feat. Somebody Else)",
+        artists: ["First Artist", "Second Artist", "Third Artist"],
+        ...withWinRate({
+          wins: 40,
+          losses: 2,
+          appearances: 42,
+          bracketWins: 12,
+          bracketAppearances: 14,
+        }),
+      },
+    ]),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hall of Fame" }).click();
+
+  const title = page.getByText(/A Very Long Song Title/);
+  const record = page.getByText("12 brackets · 40 match wins");
+  await expect(record).toBeVisible();
+  const titleBox = await title.boundingBox();
+  const recordBox = await record.boundingBox();
+  if (!titleBox || !recordBox) throw new Error("Entry is not visible.");
+  expect(titleBox.width).toBeGreaterThan(200);
+  expect(recordBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+
+  const form = await box(page, "form");
+  expect(form.x + form.width).toBeLessThanOrEqual(390 - 16);
+});
+
+test("asks for a login and remembers it until logout", async ({ page }) => {
+  await installMockBackend(page);
+  let username: string | null = null;
+  await page.route("**/api/auth/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith("/logout")) {
+      username = null;
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    if (pathname.endsWith("/login")) username = "alice";
+    await json(route, { authRequired: true, username });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: /start battle/i }),
+  ).toBeHidden();
+
+  await page.getByLabel("Username").fill("alice");
+  await page.getByLabel("Password").fill("secret");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(
+    page.getByRole("button", { name: /start battle/i }),
+  ).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
 });

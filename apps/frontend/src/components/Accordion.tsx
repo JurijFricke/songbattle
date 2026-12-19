@@ -27,6 +27,7 @@ const Accordion = ({ title, children }: AccordionProps) => {
       </button>
       <div
         className={`${styles.accordionContent} ${isOpen ? styles.open : ""}`}
+        inert={!isOpen}
       >
         {children}
       </div>

@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the SongBattle database
+Requires=songbattle-api.service
+After=songbattle-api.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman exec songbattle-api node dist/database/backup.js

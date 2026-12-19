@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactConfetti from "react-confetti";
 import type { Song, SongStats } from "@songbattle/contracts";
 import {
+  ApiError,
   completeBattleAPI,
   fetchSongStatsAPI,
   fetchSongsAPI,
@@ -16,9 +17,9 @@ import HallOfFame from "./HallOfFame";
 import styles from "./SongBattle.module.css";
 
 const errorMessage = (error: unknown): string =>
-  error instanceof Error
+  error instanceof ApiError
     ? error.message
-    : "The songs could not be loaded. Please try again.";
+    : "Something went wrong. Please try again.";
 
 const formatDuration = (durationMs: number): string => {
   const totalSeconds = Math.round(durationMs / 1000);
@@ -36,6 +37,8 @@ const SongBattle = () => {
   const [currentBattleIndex, setCurrentBattleIndex] = useState(0);
   const voteInFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isBattleLoading, setIsBattleLoading] = useState(false);
   const [lastClickedButtonId, setLastClickedButtonId] = useState<string | null>(
@@ -62,7 +65,7 @@ const SongBattle = () => {
         setContenders(response.songs);
         setSessionId(response.sessionId);
         setInitialSongCount(response.songs.length);
-        if (response.warning) setError(response.warning);
+        setNotice(response.warning ?? null);
       } catch (loadError) {
         if (!cancelled) setError(errorMessage(loadError));
       } finally {
@@ -73,7 +76,7 @@ const SongBattle = () => {
     return () => {
       cancelled = true;
     };
-  }, [songCount, source]);
+  }, [songCount, source, loadAttempt]);
 
   useEffect(() => {
     if (!winner) return;
@@ -275,7 +278,29 @@ const SongBattle = () => {
   if (isLoading)
     return <ProgressBar current={0} total={1} label="Loading songs..." />;
   if (contenders.length === 0)
-    return <div role="alert">{error ?? "No songs are available."}</div>;
+    return (
+      <div className={styles.failure}>
+        <div className={styles.errorMessage} role="alert">
+          {error ?? "No songs are available."}
+        </div>
+        <div className={styles.failureActions}>
+          <button
+            type="button"
+            className={styles.voteButton}
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            onClick={resetGame}
+          >
+            Back to menu
+          </button>
+        </div>
+      </div>
+    );
 
   const song1 = contenders[currentBattleIndex];
   const song2 = contenders[currentBattleIndex + 1];
@@ -285,9 +310,22 @@ const SongBattle = () => {
   const currentMatchupNumber = currentBattleIndex / 2 + 1;
 
   return (
-    <section aria-labelledby="round-heading">
+    <section className={styles.arena} aria-labelledby="round-heading">
+      <div className={styles.roundHeader}>
+        <h2 id="round-heading">Round {round}</h2>
+        <ProgressBar
+          current={currentMatchupNumber}
+          total={totalMatchupsInRound}
+          label={`Matchup ${currentMatchupNumber} of ${totalMatchupsInRound}`}
+        />
+      </div>
+      {notice && (
+        <div className={styles.notice} role="status">
+          {notice}
+        </div>
+      )}
       {error && (
-        <div className={styles.errorMessage} role="status">
+        <div className={styles.errorMessage} role="alert">
           {error}
         </div>
       )}
@@ -296,43 +334,35 @@ const SongBattle = () => {
           Loading next battle...
         </div>
       ) : (
-        <>
-          <div className={styles.songBattleContainer}>
-            <div
-              className={`${styles.songPanel} ${currentWinnerId === song1.id ? styles.winner : currentLoserId === song1.id ? styles.loser : ""}`}
+        <div className={styles.songBattleContainer}>
+          <div
+            className={`${styles.songPanel} ${currentWinnerId === song1.id ? styles.winner : currentLoserId === song1.id ? styles.loser : ""}`}
+          >
+            <SpotifyPlayer key={song1.id} song={song1} />
+            <button
+              type="button"
+              onClick={() => void handleVote(song1)}
+              className={`${styles.voteButton} ${lastClickedButtonId === song1.id ? styles.votedButton : ""}`}
             >
-              <SpotifyPlayer song={song1} />
-              <button
-                type="button"
-                onClick={() => void handleVote(song1)}
-                className={`${styles.voteButton} ${lastClickedButtonId === song1.id ? styles.votedButton : ""}`}
-              >
-                Vote
-              </button>
-            </div>
-            <div className={styles.vsText} aria-hidden="true">
-              VS.
-            </div>
-            <div
-              className={`${styles.songPanel} ${currentWinnerId === song2.id ? styles.winner : currentLoserId === song2.id ? styles.loser : ""}`}
-            >
-              <SpotifyPlayer song={song2} />
-              <button
-                type="button"
-                onClick={() => void handleVote(song2)}
-                className={`${styles.voteButton} ${lastClickedButtonId === song2.id ? styles.votedButton : ""}`}
-              >
-                Vote
-              </button>
-            </div>
+              Vote
+            </button>
           </div>
-          <h2 id="round-heading">Round {round}</h2>
-          <ProgressBar
-            current={currentMatchupNumber}
-            total={totalMatchupsInRound}
-            label={`Matchup ${currentMatchupNumber} of ${totalMatchupsInRound}`}
-          />
-        </>
+          <div className={styles.vsText} aria-hidden="true">
+            VS.
+          </div>
+          <div
+            className={`${styles.songPanel} ${currentWinnerId === song2.id ? styles.winner : currentLoserId === song2.id ? styles.loser : ""}`}
+          >
+            <SpotifyPlayer key={song2.id} song={song2} />
+            <button
+              type="button"
+              onClick={() => void handleVote(song2)}
+              className={`${styles.voteButton} ${lastClickedButtonId === song2.id ? styles.votedButton : ""}`}
+            >
+              Vote
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );

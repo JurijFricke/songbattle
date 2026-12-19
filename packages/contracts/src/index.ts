@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Zod probes for eval, which the site's Content-Security-Policy reports as a
+// violation. Parsing without generated code is fast enough in the browser.
+if ("window" in globalThis) z.config({ jitless: true });
+
 const spotifyIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9]{22}$/, "Invalid Spotify ID");
@@ -11,6 +15,33 @@ export const decadeSchema = z.enum([
   "2010s",
   "2020s",
 ]);
+
+export const bracketSizes = [16, 32, 64, 128, 256] as const;
+export type BracketSize = (typeof bracketSizes)[number];
+
+export const genreSchema = z.enum([
+  "pop",
+  "rock",
+  "indie",
+  "hip-hop",
+  "r-n-b",
+  "alternative",
+  "dance",
+  "metal",
+  "german",
+]);
+export type Genre = z.infer<typeof genreSchema>;
+
+export const loginRequestSchema = z.object({
+  username: z.string().min(1).max(100),
+  password: z.string().min(1).max(200),
+});
+export const authSessionSchema = z.object({
+  authRequired: z.boolean(),
+  username: z.string().nullable(),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type AuthSession = z.infer<typeof authSessionSchema>;
 
 export const spotifyEmbedSchema = z.object({
   provider: z.literal("spotify"),
@@ -37,10 +68,7 @@ export const songSchema = z.object({
 export const sourceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("random") }),
   z.object({ type: z.literal("decade"), decade: decadeSchema }),
-  z.object({
-    type: z.literal("genre"),
-    genre: z.string().trim().min(1).max(64),
-  }),
+  z.object({ type: z.literal("genre"), genre: genreSchema }),
   z.object({ type: z.literal("playlist"), playlistUrl: z.url() }),
 ]);
 

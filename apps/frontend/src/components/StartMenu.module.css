@@ -1,18 +1,30 @@
-.menuLayout {
-  display: grid;
-  gap: 1.5rem;
+.menu {
   container: menu / inline-size;
 }
 
-.startCard,
-.hallOfFame :global(.accordion) {
+.menuLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.startCard {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
+.cardEyebrow {
+  color: var(--color-accent-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .startCard {
+  box-sizing: border-box;
   inline-size: min(100%, 42rem);
   margin-inline: auto;
   padding: clamp(1.25rem, 4vw, 2.5rem);
@@ -105,10 +117,6 @@
 .hallOfFame {
   inline-size: min(100%, 52rem);
   margin-inline: auto;
-}
-
-.hallOfFame :global(.accordion) {
-  margin: 0;
 }
 
 @container menu (inline-size > 54rem) {

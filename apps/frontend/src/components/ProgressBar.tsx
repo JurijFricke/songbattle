@@ -9,9 +9,6 @@ const ProgressBar = ({ current, total, label }: ProgressBarProps) => {
     <div className="progressBar" aria-label={label}>
       {label && <div className="progressBarLabel">{label}</div>}
       <progress className="progressBarTrack" value={current} max={total} />
-      <div className="progressBarText">
-        {current} / {total}
-      </div>
     </div>
   );
 };
