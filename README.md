@@ -106,21 +106,28 @@ Environment variables, all optional except the Spotify credentials.
 [`apps/backend/.env.example`](apps/backend/.env.example) is the local starting point,
 [`infra/production.env.example`](infra/production.env.example) the server one.
 
-| Variable                                     | Meaning                             |
-| -------------------------------------------- | ----------------------------------- |
-| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Spotify app credentials             |
-| `SPOTIFY_MARKET`                             | Country for results (`DE`)          |
-| `USERS_FILE`                                 | Turns login on; required in         |
-|                                              | production                          |
-| `SESSION_SECRET`                             | Signs cookies; without it a restart |
-|                                              | logs everyone out                   |
-| `DATABASE_URL`                               | SQLite file                         |
-| `PORT`, `CORS_ORIGIN`, `TRUST_PROXY_HOPS`    | HTTP setup                          |
-| `RATE_LIMIT_*`, `SONG_RATE_LIMIT_*`          | Requests allowed per visitor        |
-| `SESSION_RETENTION_DAYS`, `SONG_*`           | How long data and caches are kept   |
+| Variable                                                  | Meaning                                                   |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`              | Spotify app credentials                                   |
+| `SPOTIFY_MARKET`                                          | Country for results (`DE`)                                |
+| `USERS_FILE`                                              | Turns login on; required in                               |
+|                                                           | production                                                |
+| `SESSION_SECRET`                                          | Signs cookies; without it a restart                       |
+|                                                           | logs everyone out                                         |
+| `DATABASE_URL`                                            | SQLite file                                               |
+| `PORT`, `CORS_ORIGIN`, `TRUST_PROXY_HOPS`                 | HTTP setup                                                |
+| `RATE_LIMIT_*`, `SONG_RATE_LIMIT_*`                       | Requests allowed per visitor                              |
+| `SESSION_RETENTION_DAYS`, `SONG_*`                        | How long data and caches are kept                         |
+| `DATABASE_AUTH_TOKEN`                                     | Only for a remote libSQL database                         |
+| `BACKUP_DIRECTORY`                                        | Backup target (`backups` beside the database)             |
+| `SPOTIFY_MAX_ATTEMPTS`, `SPOTIFY_MAX_RETRY_DELAY_SECONDS` | Retries when Spotify is busy                              |
+| `NODE_ENV`                                                | `production` turns on secure cookies and same-origin only |
+| `SONGBATTLE_DOMAIN`, `API_UPSTREAM`                       | Caddy: public domain and API address                      |
+| `VITE_API_PROXY_TARGET`                                   | API used by the web dev server                            |
 
 The users file has one `username:password` per line. Changes apply immediately;
-removing a user or changing a password ends their sessions. Passwords are stored
+removing a user or changing a password ends their sessions. Sessions last 30
+days, and ten failed logins within a minute block further attempts for a while. Passwords are stored
 as written, so protect the file and use long random ones.
 
 ## Deployment and backups

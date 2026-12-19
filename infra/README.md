@@ -33,7 +33,10 @@ checkout path and the state path must stay in sync.
 
 ## Install on the VM
 
+You need Git, curl and rootless Podman with Quadlet (Podman 4.4 or newer).
+
 ```bash
+git clone https://github.com/JurijFricke/songbattle.git ~/projects/songbattle
 cd ~/projects/songbattle
 mkdir -p ~/.config/containers/systemd ~/.config/systemd/user
 mkdir -p data config caddy-data caddy-config
@@ -64,7 +67,7 @@ port 22 line, then load them with
 -A INPUT -p tcp -m state --state NEW -m multiport --dports 80,443 -j ACCEPT
 ```
 
-Start (the units also start at boot):
+Build the images (see above), then start. The units also start at boot:
 
 ```bash
 systemctl --user daemon-reload
@@ -72,6 +75,12 @@ systemctl --user start songbattle-api.service songbattle-web.service
 systemctl --user enable --now songbattle-backup.timer
 curl http://127.0.0.1:3001/api/health
 ```
+
+## Server hardening
+
+Use key-only SSH: set `PasswordAuthentication no` and `PermitRootLogin no` in a
+file under `/etc/ssh/sshd_config.d/`, and confirm that a new session still logs
+in before closing the current one. Open only ports 22, 80 and 443.
 
 ## Update
 

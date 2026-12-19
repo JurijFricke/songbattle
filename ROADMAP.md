@@ -34,6 +34,7 @@ games built on Spotify. The app stays private, behind a login.
 - [x] Internal error messages stay on the server.
 - [x] Security headers, session retention, daily database backup and restore.
 - [x] No server or personal details in the repository.
+- [ ] Accept web traffic only from Cloudflare in the cloud firewall.
 - [ ] Copy backups off the VM automatically (manual command in
       `infra/README.md`).
 
