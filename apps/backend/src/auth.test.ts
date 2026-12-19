@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { migrate } from "drizzle-orm/libsql/migrator";
 import request from "supertest";
 import {
   afterAll,
@@ -12,16 +11,15 @@ import {
   it,
   vi,
 } from "vitest";
-import { db, initializeDatabase } from "./database/client.js";
-import { createApp } from "./server.js";
+import { prepareDatabase } from "./database/client.js";
+import { createApp } from "./app.js";
 
 const directory = mkdtempSync(join(tmpdir(), "songbattle-auth-"));
 const usersFile = join(directory, "users.txt");
 const writeUsers = (content: string) => writeFileSync(usersFile, content);
 
 beforeAll(async () => {
-  await initializeDatabase();
-  await migrate(db, { migrationsFolder: "./drizzle" });
+  await prepareDatabase();
 });
 beforeEach(() =>
   writeUsers("# comment\r\nalice:correct horse:battery\r\nbob:\r\n"),

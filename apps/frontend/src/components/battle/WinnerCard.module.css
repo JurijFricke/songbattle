@@ -1,0 +1,63 @@
+.winnerCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: clamp(1rem, 3cqi, 1.5rem);
+}
+
+.artwork {
+  inline-size: min(100%, 12rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 0.9rem;
+  object-fit: cover;
+}
+
+.details {
+  min-inline-size: 0;
+}
+
+.details h3 {
+  font-size: clamp(1.25rem, 3cqi, 1.75rem);
+}
+
+.artists {
+  margin-block-start: 0.35rem;
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+}
+
+.list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block-end: 0.55rem;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.list dt {
+  color: var(--color-text-muted);
+}
+
+.list dd {
+  margin: 0;
+  font-weight: 750;
+  text-align: end;
+}
+
+@container winner (inline-size > 34rem) {
+  .winnerCard {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .artwork {
+    inline-size: 12rem;
+  }
+}

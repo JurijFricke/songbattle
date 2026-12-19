@@ -4,25 +4,20 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import type { Song } from "@songbattle/contracts";
 import { eq } from "drizzle-orm";
-import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { backupDatabase } from "./backup.js";
-import { db, initializeDatabase } from "./client.js";
-import {
-  createBattleSession,
-  getSongStats,
-  pruneBattleSessions,
-  recordBattleVote,
-  saveSongs,
-} from "./repository.js";
+import { db, prepareDatabase } from "./client.js";
+import { createBattleSession, pruneBattleSessions } from "./sessions.js";
+import { saveSongs } from "./songs.js";
+import { getSongStats } from "./stats.js";
+import { recordBattleVote } from "./votes.js";
 import { battleSessions, battleVotes } from "./schema.js";
 
 const directory = mkdtempSync(join(tmpdir(), "songbattle-backup-"));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 beforeAll(async () => {
-  await initializeDatabase();
-  await migrate(db, { migrationsFolder: "./drizzle" });
+  await prepareDatabase();
 });
 
 const songId = (number: number): string =>

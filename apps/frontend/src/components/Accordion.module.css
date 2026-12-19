@@ -1,69 +1,59 @@
 .accordion {
-  max-width: 800px;
-  margin: 0 auto;
+  max-inline-size: 50rem;
   inline-size: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  background-color: var(--color-surface);
+  margin: 0 auto;
   overflow: hidden; /* Ensures the content doesn't spill out on animation */
 }
 
-.accordionHeader {
+.header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  inline-size: 100%;
   padding: 15px 20px;
-  width: 100%;
   border: 0;
-  cursor: pointer;
   background-color: var(--color-surface-raised);
   color: var(--color-text);
 }
 
-.accordionHeader:hover {
+.header:hover {
   background-color: var(--color-surface);
 }
 
-.accordionTitle {
+.title {
   font-size: 1.2rem;
   font-weight: bold;
-  color: var(--color-text);
 }
 
-.accordionIcon {
+.icon {
+  color: var(--color-text-muted);
   font-size: 1.5rem;
   font-weight: bold;
-  color: var(--color-text-muted);
   transition: transform 0.3s ease-in-out;
 }
 
-.accordionIcon.open {
+.icon.open {
   transform: rotate(45deg);
 }
 
-.accordionContent {
+.content {
   block-size: 0;
   overflow: hidden;
+  padding: 0 20px;
   transition:
     block-size 0.3s ease-in-out,
     padding 0.3s ease-in-out;
-  padding: 0 20px;
 }
 
-.accordionContent.open {
+.content.open {
   block-size: auto;
   padding: 20px;
-  border-top: 1px solid var(--color-border);
-}
-
-:global(:root) {
-  interpolate-size: allow-keywords;
+  border-block-start: 1px solid var(--color-border);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .accordionIcon,
-  .accordionContent {
+  .icon,
+  .content {
     transition: none;
   }
 }

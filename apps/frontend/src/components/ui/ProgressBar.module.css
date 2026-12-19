@@ -1,0 +1,19 @@
+.progressBar {
+  display: grid;
+  gap: 0.5rem;
+  inline-size: min(100%, 34rem);
+  margin-inline: auto;
+  text-align: center;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.track {
+  display: block;
+  inline-size: 100%;
+  block-size: 0.65rem;
+  accent-color: var(--color-accent);
+}

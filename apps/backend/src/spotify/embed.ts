@@ -1,9 +1,7 @@
-import type { SpotifyEmbed } from "@songbattle/contracts";
-
-const spotifyIdPattern = /^[A-Za-z0-9]{22}$/;
+import { spotifyIdSchema, type SpotifyEmbed } from "@songbattle/contracts";
 
 export const createTrackEmbed = (spotifyId: string): SpotifyEmbed => {
-  if (!spotifyIdPattern.test(spotifyId)) {
+  if (!spotifyIdSchema.safeParse(spotifyId).success) {
     throw new Error("Cannot create a Spotify Embed for an invalid track ID.");
   }
 

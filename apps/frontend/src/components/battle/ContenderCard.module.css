@@ -1,0 +1,6 @@
+.contender {
+  display: grid;
+  gap: 0.9rem;
+  min-inline-size: 0;
+  padding: clamp(0.75rem, 2cqi, 1.25rem);
+}

@@ -1,0 +1,36 @@
+.status {
+  padding-block-start: 4rem;
+  text-align: center;
+}
+
+.login {
+  display: grid;
+  min-block-size: 100dvb;
+  place-items: center;
+  padding-inline: 1rem;
+}
+
+.loginCard {
+  display: grid;
+  gap: 1rem;
+  inline-size: min(100%, 22rem);
+  padding: 2rem;
+  text-align: center;
+}
+
+.logout {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+/* The card's own gap already separates the message from the button. */
+.loginCard > [role="alert"] {
+  margin-block-end: 0;
+}

@@ -58,10 +58,8 @@ This limits who sees it but does not make it compliant.
 
 ### M6. Presentation
 
-- [ ] README with screenshot, live link, architecture and setup (currently
-      outdated).
+- [ ] Add a screenshot and the live link to the README.
 - [ ] Own icons and manifest (still "Create React App Sample"), link preview
       tags.
-- [ ] Licence, tidy `CONTEXT.md`, remove stale `dev` branch handling in
-      `scripts/resume.mts`.
+- [ ] Licence, tidy `CONTEXT.md`.
 - [ ] Project card on jurijfricke.me.

@@ -504,6 +504,27 @@ With local backend `.env` credentials configured (never commit or share them):
 - playlist cache was verified in SQLite with 387 cached tracks
 - current Spotify endpoint is `/playlists/{id}/items`; `/tracks` is deprecated
 
+## Architecture
+
+Backend (`apps/backend/src`):
+
+- `server.ts` starts and stops the process; `app.ts` is the composition root and
+  builds the Express app without side effects (tests use it directly).
+- `config.ts` is the only module that reads the environment.
+- `http/` holds routers, input validation, rate limiting and the one error
+  handler. Throw `AppError` (`errors.ts`) to answer with a status and message.
+- `services/` turns a battle source into songs. A `SongSupply` (playlist or
+  curated pool) is the strategy; `song-library.ts` caches all of them alike.
+- `database/` has one module per table group; `domain/` is pure bracket logic;
+  `spotify/` is the API client behind the `SpotifyGateway` interface.
+
+Frontend (`apps/frontend/src`):
+
+- `domain/bracket.ts` is the whole tournament as pure functions.
+- `hooks/` (`useAsync`, `useSession`) and `components/battle/useTournament.ts`
+  hold state; components only render.
+- `components/ui/` holds the shared button, alert, card, field styles.
+
 ## Important known issues/caveats
 
 - Spotify Embed behavior cannot be guaranteed for every account/track. Full

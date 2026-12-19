@@ -1,12 +1,10 @@
+import { spotifyIdSchema } from "@songbattle/contracts";
 import { z } from "zod";
 
 const spotifyImageSchema = z.object({ url: z.url() });
 
 export const spotifyTrackSchema = z.object({
-  id: z
-    .string()
-    .regex(/^[A-Za-z0-9]{22}$/)
-    .nullable(),
+  id: spotifyIdSchema.nullable(),
   name: z.string(),
   type: z.literal("track"),
   is_local: z.boolean().optional(),
