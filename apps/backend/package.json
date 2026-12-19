@@ -13,7 +13,8 @@
     "db:migrate": "tsx src/database/migrate.ts",
     "start": "node dist/server.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@libsql/client": "^0.15.15",
@@ -31,6 +32,7 @@
     "@types/express": "^5.0.5",
     "@types/node": "^24.10.1",
     "@types/supertest": "^6.0.3",
+    "@vitest/coverage-v8": "4.1.12",
     "drizzle-kit": "^0.31.7",
     "supertest": "^7.1.4",
     "tsup": "^8.5.0",

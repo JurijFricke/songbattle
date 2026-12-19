@@ -7,7 +7,8 @@ Fame keeps score across all battles.
 ## Features
 
 - Brackets of 16, 32, 64, 128 or 256 songs.
-- Songs from a random mix, a decade, a genre or a public Spotify playlist.
+- Songs from a random mix, a genre, a decade, a genre within a decade, or a
+  public Spotify playlist.
 - Variety rules: no duplicate releases of a song, and at most two songs per
   artist unless the pool is too small for that.
 - Match and bracket statistics per song, plus a top ten.
@@ -33,6 +34,7 @@ server forwards `/api` to it. The database is created on first start.
 | -------------------------------------------------- | -------------------------- |
 | `pnpm dev`                                         | Run API and web app        |
 | `pnpm test`                                        | Unit and integration tests |
+| `pnpm test:coverage`                               | Tests with coverage limits |
 | `pnpm lint` / `pnpm typecheck`                     | Static checks              |
 | `pnpm format`                                      | Apply Prettier             |
 | `pnpm build`                                       | Production build           |
@@ -42,6 +44,9 @@ server forwards `/api` to it. The database is created on first start.
 Before the first browser test:
 `pnpm --filter @songbattle/frontend exec playwright install chromium`.
 The real-Spotify test expects login to be off.
+
+CI runs formatting, lint, type checks, tests with coverage thresholds (95 % of
+lines, 85 % of branches), the build and the mocked browser tests.
 
 ## How it fits together
 
@@ -83,8 +88,8 @@ All routes need a session when login is on, except health and `/api/auth/*`.
 
 | Route                             | Purpose                                  |
 | --------------------------------- | ---------------------------------------- |
-| `GET /api/songs`                  | Start a battle: `count`, and at most one |
-|                                   | of `playlistUrl`, `decade`, `genre`      |
+| `GET /api/songs`                  | Start a battle: `count`, plus either     |
+|                                   | `playlistUrl` or `decade` and/or `genre` |
 | `POST /api/votes`                 | Record one matchup                       |
 | `POST /api/sessions/:id/complete` | Record the bracket winner                |
 | `GET /api/stats`                  | Top ten                                  |
@@ -120,13 +125,17 @@ as written, so protect the file and use long random ones.
 
 ## Deployment and backups
 
-One ARM64 Ubuntu VM running rootless Podman, with Caddy handling HTTPS. Setup,
+One ARM64 Ubuntu VM running rootless Podman, with Caddy handling HTTPS. The server runs `main`, updated with
+`infra/deploy.sh`. Setup,
 updates, backups and restore are described in [`infra/README.md`](infra/README.md).
 
 ## Limits
 
 - Spotify's own editorial playlists cannot be read by other apps.
 - Playlists are read up to 1000 tracks.
+- Some combinations have too few songs, such as hip-hop from the 1970s.
+- A decade means the release date of the version Spotify returns, so a song
+  known only from a later remaster can be missing.
 - Players show a preview unless you are signed in to Spotify in the browser.
 
 Planned work is listed in [`ROADMAP.md`](ROADMAP.md).

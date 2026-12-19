@@ -66,11 +66,14 @@ export const songSchema = z.object({
   spotify: spotifyEmbedSchema,
 });
 
+/** A playlist, or the app's own pool narrowed by any of the filters. */
 export const sourceSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("random") }),
-  z.object({ type: z.literal("decade"), decade: decadeSchema }),
-  z.object({ type: z.literal("genre"), genre: genreSchema }),
   z.object({ type: z.literal("playlist"), playlistUrl: z.url() }),
+  z.object({
+    type: z.literal("curated"),
+    decade: decadeSchema.optional(),
+    genre: genreSchema.optional(),
+  }),
 ]);
 
 export type BattleSource = z.infer<typeof sourceSchema>;
@@ -81,24 +84,30 @@ export interface SourceChoice {
   genre?: Genre | undefined;
 }
 
-/** A playlist wins over a decade, which wins over a genre. */
+/** A playlist wins over the filters; with nothing chosen the pool is random. */
 export const toBattleSource = ({
   playlistUrl,
   decade,
   genre,
-}: SourceChoice): BattleSource => {
-  if (playlistUrl) return { type: "playlist", playlistUrl };
-  if (decade) return { type: "decade", decade };
-  if (genre) return { type: "genre", genre };
-  return { type: "random" };
-};
+}: SourceChoice): BattleSource =>
+  playlistUrl
+    ? { type: "playlist", playlistUrl }
+    : {
+        type: "curated",
+        ...(decade ? { decade } : {}),
+        ...(genre ? { genre } : {}),
+      };
 
 /** The query parameters that describe a source; inverse of toBattleSource. */
 export const sourceParameters = (
   source: BattleSource,
 ): Record<string, string> => {
   const { type: _type, ...parameters } = source;
-  return parameters;
+  return Object.fromEntries(
+    Object.entries(parameters).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
 };
 
 export const battleResponseSchema = z.object({

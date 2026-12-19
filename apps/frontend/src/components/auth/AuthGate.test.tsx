@@ -74,4 +74,25 @@ describe("AuthGate", () => {
 
     expect(await screen.findByLabelText("Password")).toBeInTheDocument();
   });
+
+  it("logs out", async () => {
+    server(
+      json({ authRequired: true, username: "alice" }),
+      new Response(null, { status: 204 }),
+    );
+    renderGate();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Log out" }),
+    );
+
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("explains when the server cannot be asked", async () => {
+    server(json({ error: { code: 500, message: "Server down." } }, 500));
+    renderGate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server down.");
+  });
 });

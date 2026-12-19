@@ -20,6 +20,17 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     passWithNoTests: false,
+    coverage: {
+      include: ["src/**/*.ts"],
+      // Tests and the command-line entry points, which run as own processes.
+      exclude: [
+        "src/**/*.test.ts",
+        "src/test/**",
+        "src/server.ts",
+        "src/database/migrate.ts",
+      ],
+      thresholds: { lines: 95, functions: 90, statements: 95, branches: 85 },
+    },
     setupFiles: "./src/test/setup.ts",
     env: {
       TEST_DATABASE_DIRECTORY: databaseDirectory.replace(/\\/g, "/"),

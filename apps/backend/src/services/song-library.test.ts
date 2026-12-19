@@ -54,16 +54,16 @@ const resolveBattleSongs = async (source: BattleSource, count: number) =>
 describe("song pools", () => {
   it("defines searches for every offered genre", () => {
     for (const genre of genreSchema.options) {
-      expect(poolFor({ type: "genre", genre }).queries.length).toBeGreaterThan(
-        0,
-      );
+      expect(
+        poolFor({ type: "curated", genre }).queries.length,
+      ).toBeGreaterThan(0);
     }
   });
 
   it.each(["hip-hop", "alternative", "german"] as const)(
     "builds %s from artists because Spotify has no usable filter",
     (genre) => {
-      const { queries } = poolFor({ type: "genre", genre });
+      const { queries } = poolFor({ type: "curated", genre });
 
       expect(queries.length).toBeGreaterThanOrEqual(20);
       expect(queries.every(({ query }) => query.startsWith("artist:"))).toBe(
@@ -73,6 +73,65 @@ describe("song pools", () => {
   );
 });
 
+describe("combined decade and genre", () => {
+  it.each(genreSchema.options)("searches %s within the decade", (genre) => {
+    const pool = poolFor({ type: "curated", genre, decade: "1990s" });
+    const plain = poolFor({ type: "curated", genre });
+
+    expect(pool.releaseYears).toEqual([1990, 1999]);
+    expect(pool.queries).toEqual(
+      plain.queries.map((query) => ({ ...query, yearRange: "1990-1999" })),
+    );
+  });
+
+  it("caches every combination separately, keeping the single-filter keys", () => {
+    const key = (filters: { genre?: "rock"; decade?: "1990s" }) =>
+      poolFor({ type: "curated", ...filters }).key;
+
+    expect([
+      key({}),
+      key({ genre: "rock" }),
+      key({ decade: "1990s" }),
+      key({ genre: "rock", decade: "1990s" }),
+    ]).toEqual([
+      "pool:random",
+      "pool:genre:rock",
+      "pool:decade:1990s",
+      "pool:genre:rock:decade:1990s",
+    ]);
+  });
+
+  it("returns only the genre's releases from that decade", async () => {
+    const search = vi
+      .spyOn(spotify, "searchTracks")
+      .mockImplementation(async (_query, yearRange) => ({
+        tracks: {
+          items: [
+            ...page(5).tracks.items,
+            makeTrack({
+              name: `Outside ${yearRange}`,
+              album: { name: "A", release_date: "2011-01-01", images: [] },
+            }),
+          ],
+        },
+      }));
+
+    const result = await resolveBattleSongs(
+      { type: "curated", genre: "rock", decade: "1990s" },
+      32,
+    );
+
+    expect(
+      search.mock.calls.every(
+        ([query, years]) => query === "genre:rock" && years === "1990-1999",
+      ),
+    ).toBe(true);
+    expect(result.songs.map((song) => song.title)).not.toContain(
+      "Outside 1990-1999",
+    );
+  });
+});
+
 describe("drawing a bracket from a source", () => {
   it("fills a 256-song genre bracket from several result pages", async () => {
     const search = vi
@@ -80,7 +139,7 @@ describe("drawing a bracket from a source", () => {
       .mockImplementation(async () => page(50));
 
     const result = await resolveBattleSongs(
-      { type: "genre", genre: "rock" },
+      { type: "curated", genre: "rock" },
       256,
     );
 
@@ -96,7 +155,7 @@ describe("drawing a bracket from a source", () => {
       const featured = makeTrack({ artists: [{ name: "Other" }, { name }] });
       return { tracks: { items: [...byArtist, lookalike, featured] } };
     });
-    const source = { type: "genre", genre: "hip-hop" } as const;
+    const source = { type: "curated", genre: "hip-hop" } as const;
     const artists = poolFor(source).queries.map((query) => query.leadArtist);
 
     const result = await resolveBattleSongs(source, 32);
@@ -110,10 +169,10 @@ describe("drawing a bracket from a source", () => {
     const search = vi
       .spyOn(spotify, "searchTracks")
       .mockImplementation(async () => page(10));
-    await resolveBattleSongs({ type: "genre", genre: "pop" }, 16);
+    await resolveBattleSongs({ type: "curated", genre: "pop" }, 16);
     const calls = search.mock.calls.length;
 
-    await resolveBattleSongs({ type: "genre", genre: "pop" }, 16);
+    await resolveBattleSongs({ type: "curated", genre: "pop" }, 16);
 
     expect(search.mock.calls.length).toBe(calls);
   });
@@ -122,7 +181,7 @@ describe("drawing a bracket from a source", () => {
     const search = vi
       .spyOn(spotify, "searchTracks")
       .mockImplementation(async () => page(10));
-    const source = { type: "genre", genre: "metal" } as const;
+    const source = { type: "curated", genre: "metal" } as const;
 
     await Promise.all([
       resolveBattleSongs(source, 16),
@@ -149,7 +208,7 @@ describe("drawing a bracket from a source", () => {
     );
     vi.spyOn(spotify, "searchTracks").mockImplementation(async () => page(5));
 
-    const random = await resolveBattleSongs({ type: "random" }, 32);
+    const random = await resolveBattleSongs({ type: "curated" }, 32);
 
     expect(
       random.songs.filter((song) => song.title.startsWith("Private taste")),
@@ -170,7 +229,7 @@ describe("drawing a bracket from a source", () => {
     }));
 
     const result = await resolveBattleSongs(
-      { type: "decade", decade: "1990s" },
+      { type: "curated", decade: "1990s" },
       32,
     );
 
@@ -180,7 +239,7 @@ describe("drawing a bracket from a source", () => {
   });
 
   it("falls back to an expired pool when Spotify is unavailable", async () => {
-    const source = { type: "genre", genre: "dance" } as const;
+    const source = { type: "curated", genre: "dance" } as const;
     const search = vi
       .spyOn(spotify, "searchTracks")
       .mockImplementation(async () => page(10));
@@ -199,7 +258,7 @@ describe("drawing a bracket from a source", () => {
     );
 
     await expect(
-      resolveBattleSongs({ type: "genre", genre: "indie" }, 16),
+      resolveBattleSongs({ type: "curated", genre: "indie" }, 16),
     ).rejects.toMatchObject({ status: 429 });
   });
 
@@ -218,7 +277,7 @@ describe("drawing a bracket from a source", () => {
     });
 
     await expect(
-      resolveBattleSongs({ type: "genre", genre: "r-n-b" }, 16),
+      resolveBattleSongs({ type: "curated", genre: "r-n-b" }, 16),
     ).rejects.toMatchObject({ status: 422 });
   });
 });

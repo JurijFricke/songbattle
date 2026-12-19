@@ -103,7 +103,7 @@ const BattleForm = ({ labelledBy, onStart }: BattleFormProps) => {
           value={genre}
           options={genreOptions}
           onChange={setGenre}
-          disabled={hasPlaylist || decade !== ""}
+          disabled={hasPlaylist}
         />
       </fieldset>
 

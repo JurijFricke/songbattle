@@ -22,9 +22,8 @@ export const battleQuerySchema = z
     genre: genreSchema.optional(),
   })
   .refine(
-    ({ playlistUrl, decade, genre }) =>
-      [playlistUrl, decade, genre].filter(Boolean).length <= 1,
-    "Choose only one of playlistUrl, decade, or genre.",
+    ({ playlistUrl, decade, genre }) => !playlistUrl || (!decade && !genre),
+    "A playlist cannot be combined with a decade or genre.",
   )
   .transform(({ count, ...choice }) => ({
     count,

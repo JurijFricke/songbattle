@@ -43,7 +43,7 @@ const startSession = async (id: string) => {
   await saveSongs([makeSong(1), makeSong(2)]);
   await createBattleSession({
     id,
-    sourceType: "random",
+    sourceType: "curated",
     requestedCount: 2,
     effectiveCount: 2,
     songIds: [songId(1), songId(2)],

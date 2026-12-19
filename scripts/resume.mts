@@ -62,8 +62,7 @@ const printSummary = (branch: string): void => {
       `node:   ${process.version}`,
       `pnpm:   ${capture(...pnpmInvocation(["--version"]))}`,
       "",
-      "Read CONTEXT.md, then continue with the first incomplete item in",
-      '"Next steps, in order".',
+      "Read CONTEXT.md, then pick an open item in ROADMAP.md.",
     ].join("\n"),
   );
 };

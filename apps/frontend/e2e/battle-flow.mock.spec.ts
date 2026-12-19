@@ -510,3 +510,21 @@ test("asks for a login and remembers it until logout", async ({ page }) => {
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByLabel("Password")).toBeVisible();
 });
+
+test("asks for a decade and a genre together", async ({ page }) => {
+  await installMockBackend(page);
+  await page.goto("/");
+  await page.getByLabel(/decade/i).selectOption("1990s");
+  await page.getByLabel(/genre/i).selectOption("rock");
+
+  const request = page.waitForRequest("**/api/songs**");
+  await page.getByRole("button", { name: /start battle/i }).click();
+
+  const { searchParams } = new URL((await request).url());
+  expect(Object.fromEntries(searchParams)).toEqual({
+    count: String(bracketSize),
+    decade: "1990s",
+    genre: "rock",
+  });
+  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+});

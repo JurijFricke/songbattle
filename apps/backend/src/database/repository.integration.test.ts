@@ -60,7 +60,7 @@ const createSession = async (
 ): Promise<void> => {
   await createBattleSession({
     id,
-    sourceType: "random",
+    sourceType: "curated",
     requestedCount: songNumbers.length,
     effectiveCount: songNumbers.length,
     songIds: songNumbers.map(songId),
@@ -97,7 +97,7 @@ describe("battle session persistence", () => {
     await expect(
       createBattleSession({
         id: "11111111-1111-4111-8111-111111111111",
-        sourceType: "random",
+        sourceType: "curated",
         requestedCount: 1,
         effectiveCount: 1,
         songIds: [songId(1), songId(999)],
