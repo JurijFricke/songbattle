@@ -35,3 +35,10 @@ yarn-error.log*
 # Private notes and logins
 users.txt
 *.local.md
+
+# Server runtime state (see infra/README.md)
+production.env
+/config/
+/data/
+/caddy-data/
+/caddy-config/
