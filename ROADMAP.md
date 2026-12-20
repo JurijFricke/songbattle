@@ -44,8 +44,7 @@ games built on Spotify. The app stays private, behind a login.
 - [x] DNS record for `songbattle.jurijfricke.me`, HTTPS through Cloudflare.
 - [x] Mocked browser tests and coverage thresholds in CI.
 - [x] Build both images in CI.
-- [ ] Check playback logged out of Spotify (embeds showed "Preview"), Free and
-      Premium, on a real phone and in Safari.
+- [x] Playback works (checked by hand, 2026-12-20).
 
 ### M5. Better to play
 
@@ -57,8 +56,8 @@ games built on Spotify. The app stays private, behind a login.
 
 ### M6. Presentation
 
-- [ ] Add a screenshot and the live link to the README.
-- [ ] Own icons and manifest (still "Create React App Sample"), link preview
+- [x] Add a screenshot and the live link to the README.
+- [x] Own icons and manifest (still "Create React App Sample"), link preview
       tags.
-- [ ] Licence.
-- [ ] Project card on jurijfricke.me.
+- [x] Licence (MIT).
+- [x] Project card on jurijfricke.me.

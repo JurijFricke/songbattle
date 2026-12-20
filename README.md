@@ -4,6 +4,12 @@ A song tournament in the browser. Pick a pool of songs, listen to two at a time
 through Spotify's embedded player, vote, and repeat until one is left. A Hall of
 Fame keeps score across all battles.
 
+**Live:** <https://songbattle.jurijfricke.me> (behind a login, as
+[Spotify's developer policy](https://developer.spotify.com/policy) restricts
+games built on Spotify).
+
+![Two songs from the 1980s facing off, each with a Spotify player and a Vote button](docs/screenshot.jpg)
+
 ## Features
 
 - Brackets of 16, 32, 64, 128 or 256 songs.
@@ -148,3 +154,8 @@ updates, backups and restore are described in [`infra/README.md`](infra/README.m
 - Players show a preview unless you are signed in to Spotify in the browser.
 
 Planned work is listed in [`ROADMAP.md`](ROADMAP.md).
+
+## Licence
+
+[MIT](LICENSE). Song data, artwork and playback come from Spotify and are not
+covered by it.
