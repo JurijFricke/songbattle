@@ -12,6 +12,8 @@ Fame keeps score across all battles.
 - Variety rules: no duplicate releases of a song, and at most two songs per
   artist unless the pool is too small for that.
 - Match and bracket statistics per song, plus a top ten.
+- A reload continues the bracket; "New bracket" starts over.
+- Voting by keyboard (1 and 2, or the arrow keys), and a shareable result.
 - Optional login, with users kept in a plain text file.
 
 ## Run it locally
@@ -46,7 +48,7 @@ Before the first browser test:
 The real-Spotify test expects login to be off.
 
 CI runs formatting, lint, type checks, tests with coverage thresholds (95 % of
-lines, 85 % of branches), the build and the mocked browser tests.
+lines, 85 % of branches), the build, the mocked browser tests and both container images.
 
 ## How it fits together
 

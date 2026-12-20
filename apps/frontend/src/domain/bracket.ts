@@ -34,6 +34,15 @@ export const currentPair = ({
   return left && right ? [left, right] : null;
 };
 
+const roundNames: Partial<Record<number, string>> = {
+  2: "Final",
+  4: "Semi-final",
+  8: "Quarter-final",
+};
+
+export const roundName = ({ contenders }: Bracket): string =>
+  roundNames[contenders.length] ?? `Round of ${contenders.length}`;
+
 /** The bracket after `winner` has won the current matchup. */
 export const advance = (bracket: Bracket, winner: Song): Bracket => {
   const advancing = [...bracket.advancing, winner];

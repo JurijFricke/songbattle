@@ -9,6 +9,8 @@ vi.mock("react-confetti", () => ({ default: () => null }));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
 });
 
 const songs: Song[] = [1, 2, 3, 4].map((number) => {
@@ -95,19 +97,19 @@ const start = async () => {
   await userEvent.click(
     await screen.findByRole("button", { name: "Start battle" }),
   );
-  await screen.findByRole("heading", { name: "Round 1" });
+  await screen.findByRole("heading", { name: "Semi-final" });
 };
 
 const voteFirst = async () =>
   userEvent.click(
-    (await screen.findAllByRole("button", { name: "Vote" }))[0] as Element,
+    (await screen.findAllByRole("button", { name: /^Vote for/ }))[0] as Element,
   );
 
 const playToTheEnd = async () => {
   await voteFirst();
   await screen.findByText("Matchup 2 of 2");
   await voteFirst();
-  await screen.findByRole("heading", { name: "Round 2" });
+  await screen.findByRole("heading", { name: "Final" });
   await voteFirst();
 };
 
@@ -170,5 +172,183 @@ describe("playing a battle", () => {
     await playToTheEnd();
 
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+});
+
+const reload = () => {
+  cleanup();
+  render(<App />);
+};
+
+const votes = (requests: string[]) =>
+  requests.filter((path) => path === "/api/votes");
+
+const newBracket = () =>
+  userEvent.click(screen.getByRole("button", { name: "New bracket" }));
+
+const menu = () => screen.findByRole("heading", { name: "Choose your battle" });
+
+describe("reloading", () => {
+  it("continues the bracket without loading new songs", async () => {
+    const requests = serve();
+    await start();
+    await voteFirst();
+    await screen.findByText("Matchup 2 of 2");
+
+    reload();
+
+    expect(await screen.findByText("Matchup 2 of 2")).toBeInTheDocument();
+    expect(requests.filter((path) => path.includes("/songs"))).toHaveLength(1);
+  });
+
+  it("sends an unconfirmed vote again", async () => {
+    const requests = serve({
+      failOnce: { "/api/votes": failure(500, "Vote lost.") },
+    });
+    await start();
+    await voteFirst();
+    await screen.findByRole("alert");
+
+    reload();
+
+    expect(await screen.findByText("Matchup 2 of 2")).toBeInTheDocument();
+    expect(votes(requests)).toHaveLength(2);
+  });
+
+  it("still shows the winner", async () => {
+    serve();
+    await start();
+    await playToTheEnd();
+    await winner();
+
+    reload();
+
+    expect(await winner()).toBeInTheDocument();
+  });
+
+  it.each(["not json", "null", '{"setup":{"songCount":3}}'])(
+    "ignores unusable saved data: %s",
+    async (stored) => {
+      serve();
+      window.localStorage.setItem("songbattle:battle:v1", stored);
+
+      render(<App />);
+
+      expect(await menu()).toBeInTheDocument();
+    },
+  );
+
+  it("plays on when storage is blocked", async () => {
+    serve();
+    for (const method of ["getItem", "setItem", "removeItem"] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    }
+    await start();
+
+    await newBracket();
+
+    expect(await menu()).toBeInTheDocument();
+  });
+});
+
+describe("starting a new bracket", () => {
+  it("asks first once there are votes to lose", async () => {
+    serve();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await start();
+    await voteFirst();
+    await screen.findByText("Matchup 2 of 2");
+
+    await newBracket();
+    expect(screen.getByText("Matchup 2 of 2")).toBeInTheDocument();
+
+    confirm.mockReturnValue(true);
+    await newBracket();
+    expect(await menu()).toBeInTheDocument();
+    reload();
+    expect(await menu()).toBeInTheDocument();
+  });
+
+  it("does not ask before the first vote", async () => {
+    serve();
+    const confirm = vi.spyOn(window, "confirm");
+    await start();
+
+    await newBracket();
+
+    expect(await menu()).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("keyboard", () => {
+  it.each(["1", "2", "{ArrowLeft}", "{ArrowRight}"])(
+    "votes with %s",
+    async (key) => {
+      const requests = serve();
+      await start();
+
+      await userEvent.keyboard(key);
+
+      expect(await screen.findByText("Matchup 2 of 2")).toBeInTheDocument();
+      expect(votes(requests)).toHaveLength(1);
+    },
+  );
+
+  it("leaves browser shortcuts alone and keeps focus on Vote", async () => {
+    const requests = serve();
+    await start();
+
+    await userEvent.keyboard("{Control>}1{/Control}x");
+    expect(votes(requests)).toHaveLength(0);
+
+    await voteFirst();
+    await screen.findByText("Matchup 2 of 2");
+    expect(
+      screen.getAllByRole("button", { name: /^Vote for/ })[0],
+    ).toHaveFocus();
+  });
+});
+
+describe("sharing the winner", () => {
+  const share = async () => {
+    serve();
+    await start();
+    await playToTheEnd();
+    await winner();
+    await userEvent.click(screen.getByRole("button", { name: "Share result" }));
+  };
+  const stub = (value: object) => vi.stubGlobal("navigator", value);
+
+  it("uses the share sheet", async () => {
+    const sheet = vi.fn(() => Promise.resolve());
+    stub({ share: sheet });
+
+    await share();
+
+    expect(sheet).toHaveBeenCalledWith({
+      text: expect.stringContaining("out of 4 songs") as string,
+    });
+  });
+
+  it("falls back to the clipboard", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    stub({ clipboard: { writeText } });
+
+    await share();
+
+    expect(
+      await screen.findByText("Result copied to the clipboard."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the text when sharing fails", async () => {
+    stub({ share: () => Promise.reject(new Error("no")) });
+
+    await share();
+
+    expect(await screen.findByText(/Copy this instead/)).toBeInTheDocument();
   });
 });

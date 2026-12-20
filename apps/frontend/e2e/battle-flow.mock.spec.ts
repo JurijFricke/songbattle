@@ -289,7 +289,9 @@ test("plays a deterministic bracket against a mocked API", async ({ page }) => {
   ).toBeVisible();
 
   await page.getByRole("button", { name: /start battle/i }).click();
-  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Round of 16" }),
+  ).toBeVisible();
   await expect(
     page.locator('iframe[title^="Spotify player for Mock Song 1 "]'),
   ).toBeVisible();
@@ -299,12 +301,8 @@ test("plays a deterministic bracket against a mocked API", async ({ page }) => {
 
   for (let matchup = 1; matchup <= matchupsInBracket; matchup += 1) {
     const voteButton = page.getByRole("button", { name: "Vote" }).first();
-    await expect(voteButton).toBeVisible({ timeout: 10_000 });
     await voteButton.click();
-    if (matchup < matchupsInBracket) {
-      await expect(page.getByText("Loading next battle...")).toBeVisible();
-      await expect(page.getByText("Loading next battle...")).toBeHidden();
-    }
+    await expect.poll(() => backend.votes.length).toBe(matchup);
   }
 
   await expect(page.getByRole("heading", { name: "Winner!" })).toBeVisible({
@@ -526,5 +524,32 @@ test("asks for a decade and a genre together", async ({ page }) => {
     decade: "1990s",
     genre: "rock",
   });
-  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Round of 16" }),
+  ).toBeVisible();
+});
+
+test("keeps the bracket over a reload until a new one is asked for", async ({
+  page,
+}) => {
+  const backend = await installMockBackend(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: /start battle/i }).click();
+  await expect(
+    page.getByRole("heading", { name: "Round of 16" }),
+  ).toBeVisible();
+  await page.keyboard.press("1");
+  await expect(page.getByText("Matchup 2 of 8", { exact: true })).toBeVisible();
+
+  const loads = backend.songCountParams.length;
+
+  await page.reload();
+  await expect(page.getByText("Matchup 2 of 8", { exact: true })).toBeVisible();
+  expect(backend.songCountParams).toHaveLength(loads);
+
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "New bracket" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Choose your battle" }),
+  ).toBeVisible();
 });

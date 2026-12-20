@@ -1,9 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BattleResponse, Song } from "@songbattle/contracts";
 import {
   advance,
   championOf,
-  createBracket,
   currentPair,
   type Bracket,
   type Pair,
@@ -13,6 +12,7 @@ import {
   errorMessage,
   saveBattleVoteAPI,
 } from "../../services/api";
+import type { Progress } from "../../services/saved-battle";
 
 // Long enough to notice that the vote was taken.
 const transitionMs = 300;
@@ -40,12 +40,19 @@ const playMatchup = async (
   return next;
 };
 
-export const useTournament = ({ sessionId, songs }: BattleResponse) => {
-  const [bracket, setBracket] = useState(() => createBracket(songs));
+export const useTournament = (
+  { sessionId }: BattleResponse,
+  initial: Progress,
+  onProgress: (progress: Progress) => void,
+) => {
+  const [progress, setProgress] = useState(initial);
   const [isVoting, setIsVoting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // State updates too late to stop a double click.
   const inFlight = useRef(false);
+  const { bracket, pendingWinnerId } = progress;
+
+  useEffect(() => onProgress(progress), [onProgress, progress]);
 
   const vote = async (winner: Song): Promise<void> => {
     const pair = currentPair(bracket);
@@ -53,8 +60,10 @@ export const useTournament = ({ sessionId, songs }: BattleResponse) => {
     inFlight.current = true;
     setError(null);
     setIsVoting(true);
+    setProgress({ bracket, pendingWinnerId: winner.id });
     try {
-      setBracket(await playMatchup(sessionId, bracket, pair, winner));
+      const next = await playMatchup(sessionId, bracket, pair, winner);
+      setProgress({ bracket: next, pendingWinnerId: null });
     } catch (voteError) {
       setError(errorMessage(voteError));
     } finally {
@@ -63,5 +72,22 @@ export const useTournament = ({ sessionId, songs }: BattleResponse) => {
     }
   };
 
-  return { bracket, isVoting, error, vote };
+  // A reload can interrupt a vote. Sending it again is harmless.
+  const resume = useRef(() => {
+    const winner = currentPair(initial.bracket)?.find(
+      (song) => song.id === initial.pendingWinnerId,
+    );
+    if (winner) void vote(winner);
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(resume.current);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return {
+    bracket,
+    votingFor: isVoting ? pendingWinnerId : null,
+    error,
+    vote,
+  };
 };

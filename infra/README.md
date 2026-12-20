@@ -76,6 +76,14 @@ systemctl --user enable --now songbattle-backup.timer
 curl http://127.0.0.1:3001/api/health
 ```
 
+Once the domain is proxied through Cloudflare (below), close the web ports to
+everyone else. The script takes the ranges from the Caddyfile and changes both
+the running firewall and `rules.v4`:
+
+```bash
+sudo infra/cloudflare-only.sh infra/caddy/Caddyfile
+```
+
 ## Server hardening
 
 Use key-only SSH: set `PasswordAuthentication no` and `PermitRootLogin no` in a
@@ -121,7 +129,8 @@ The API limits requests per visitor. Caddy takes the address from
 `CF-Connecting-IP` only when the request comes from a Cloudflare range, and
 passes that single address to the API (`TRUST_PROXY_HOPS=1`). Refresh the ranges
 in `caddy/Caddyfile` from <https://www.cloudflare.com/ips/> if Cloudflare
-changes them.
+changes them, run the firewall script again, and remove retired ranges from
+`/etc/iptables/rules.v4`.
 
 ## Backups
 
@@ -134,12 +143,15 @@ systemctl --user enable --now songbattle-backup.timer
 
 Run one now with `systemctl --user start songbattle-backup.service`.
 
-These copies are on the same disk as the database. Copy them off the VM
-regularly, from your own machine:
+These copies are on the same disk as the database. On a Mac, copy them off the
+VM every day to `~/Backups/songbattle` (it needs an SSH key that works without a
+prompt):
 
 ```bash
-scp -r <vm>:projects/songbattle/data/backups ./songbattle-backups
+infra/schedule-backup-pull.sh <user>@<vm>
 ```
+
+Elsewhere, run `infra/pull-backups.sh <user>@<vm>` from a scheduler.
 
 ### Restore
 

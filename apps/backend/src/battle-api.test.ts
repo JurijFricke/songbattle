@@ -197,6 +197,15 @@ describe("API routes", () => {
       expect(response.status).toBe(204);
     });
 
+    it("accepts a resent vote after completion", async () => {
+      const response = await request(app)
+        .post("/api/votes")
+        .send(vote(sessionId, 1, 1, 2));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ recorded: false, duplicate: true });
+    });
+
     it("rejects votes after completion with 409", async () => {
       const response = await request(app)
         .post("/api/votes")
