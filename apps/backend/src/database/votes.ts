@@ -64,17 +64,18 @@ const insertVote = async (vote: VoteRequest): Promise<void> => {
 export const recordBattleVote = async (
   vote: VoteRequest,
 ): Promise<VoteOutcome> => {
-  await assertVotable(vote);
   const existing = await findVote(vote);
-  if (!existing) {
-    await insertVote(vote);
-    return "recorded";
-  }
+  // Checked first: a reload can resend the last vote of a completed bracket.
   if (
-    existing.winnerSongId === vote.winnerSongId &&
+    existing?.winnerSongId === vote.winnerSongId &&
     existing.loserSongId === vote.loserSongId
   ) {
     return "duplicate";
+  }
+  await assertVotable(vote);
+  if (!existing) {
+    await insertVote(vote);
+    return "recorded";
   }
   throw new AppError(
     409,

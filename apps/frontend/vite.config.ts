@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: "jsdom",
+      // Node's own localStorage would hide the one jsdom provides.
+      execArgv: ["--no-experimental-webstorage"],
       setupFiles: "./src/test/setup.ts",
       include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
       coverage: {

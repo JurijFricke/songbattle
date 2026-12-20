@@ -3,6 +3,7 @@ import AppHeader from "./components/AppHeader";
 import AuthGate from "./components/auth/AuthGate";
 import StartMenu from "./components/menu/StartMenu";
 import type { BattleSetup } from "./domain/battle-setup";
+import { forgetBattle, loadBattle } from "./services/saved-battle";
 import styles from "./App.module.css";
 
 // The battle pulls in confetti, which the menu does not need.
@@ -10,7 +11,13 @@ const SongBattle = lazy(() => import("./components/battle/SongBattle"));
 
 /** Switches between the menu and a running battle. */
 const Game = () => {
-  const [setup, setSetup] = useState<BattleSetup | null>(null);
+  const [saved, setSaved] = useState(loadBattle);
+  const [setup, setSetup] = useState<BattleSetup | null>(saved?.setup ?? null);
+  const exit = () => {
+    forgetBattle();
+    setSaved(null);
+    setSetup(null);
+  };
 
   return (
     <div className={styles.appContainer}>
@@ -21,7 +28,7 @@ const Game = () => {
       <main id="main-content" className={styles.mainContent} tabIndex={-1}>
         {setup ? (
           <Suspense fallback={<div role="status">Loading game...</div>}>
-            <SongBattle setup={setup} onExit={() => setSetup(null)} />
+            <SongBattle setup={setup} saved={saved} onExit={exit} />
           </Suspense>
         ) : (
           <StartMenu onStart={setSetup} />

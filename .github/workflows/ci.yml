@@ -10,6 +10,19 @@ permissions:
   contents: read
 
 jobs:
+  images:
+    # The server is ARM64, so build where the images will run.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build the API image
+        run: docker build -f apps/backend/Dockerfile -t songbattle-api .
+
+      - name: Build the web image
+        run: docker build -f apps/frontend/Dockerfile -t songbattle-web .
+
   quality:
     runs-on: ubuntu-latest
     steps:

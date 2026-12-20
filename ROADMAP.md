@@ -34,9 +34,8 @@ games built on Spotify. The app stays private, behind a login.
 - [x] Internal error messages stay on the server.
 - [x] Security headers, session retention, daily database backup and restore.
 - [x] No server or personal details in the repository.
-- [ ] Accept web traffic only from Cloudflare in the cloud firewall.
-- [ ] Copy backups off the VM automatically (manual command in
-      `infra/README.md`).
+- [x] Accept web traffic only from Cloudflare (VM firewall).
+- [x] Copy backups off the VM automatically (daily pull, `infra/README.md`).
 
 ### M4. Deploy
 
@@ -44,17 +43,17 @@ games built on Spotify. The app stays private, behind a login.
       daily backup timer enabled, ports 80 and 443 open.
 - [x] DNS record for `songbattle.jurijfricke.me`, HTTPS through Cloudflare.
 - [x] Mocked browser tests and coverage thresholds in CI.
-- [ ] Build both images in CI.
+- [x] Build both images in CI.
 - [ ] Check playback logged out of Spotify (embeds showed "Preview"), Free and
       Premium, on a real phone and in Safari.
 
 ### M5. Better to play
 
-- [ ] A reload keeps the bracket.
-- [ ] Quit button, round names (Quarter-final, Final), stable transition between
+- [x] A reload keeps the bracket.
+- [x] "New bracket" button, round names (Quarter-final, Final), stable transition between
       matchups.
-- [ ] Keyboard voting, focus handling and announcements between matchups.
-- [ ] Shareable result.
+- [x] Keyboard voting, focus handling and announcements between matchups.
+- [x] Shareable result.
 
 ### M6. Presentation
 

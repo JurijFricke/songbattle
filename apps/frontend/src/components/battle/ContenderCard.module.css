@@ -4,3 +4,18 @@
   min-inline-size: 0;
   padding: clamp(0.75rem, 2cqi, 1.25rem);
 }
+
+.chosen {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 0.2rem var(--color-accent);
+}
+
+.rejected {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .contender {
+    transition: opacity 180ms ease;
+  }
+}

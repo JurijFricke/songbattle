@@ -14,3 +14,12 @@
   justify-self: center;
   margin-block-start: 0.5rem;
 }
+
+.winner > [role="status"] {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.winner > [role="status"]:empty {
+  display: none;
+}
