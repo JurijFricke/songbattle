@@ -4,3 +4,10 @@ packages:
 
 allowBuilds:
   esbuild: true
+
+# jest-dom extends Vitest's `expect` but does not declare Vitest, so it would
+# otherwise pick up whichever copy is hoisted rather than its user's.
+packageExtensions:
+  "@testing-library/jest-dom":
+    peerDependencies:
+      vitest: "*"
