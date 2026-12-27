@@ -1,5 +1,6 @@
 import type { BattleSource, Genre } from "@songbattle/contracts";
 import { poolKeyPrefix } from "../database/playlist-cache.js";
+import { shuffle } from "../domain/shuffle.js";
 
 export interface PoolQuery {
   query: string;
@@ -36,10 +37,29 @@ const germanQueries = germanSpeaking(
   "deutsch",
 );
 
+// Each common word finds recordings the others miss.
+const germanWords = [
+  "ich",
+  "du",
+  "der",
+  "die",
+  "das",
+  "und",
+  "ist",
+  "mein",
+  "dein",
+  "für",
+  "auf",
+  "kein",
+  "berlin",
+  "hamburg",
+];
+
 const deutschrapQueries = germanSpeaking(
+  ...germanWords.map((word) => `genre:hiphop ${word}`),
   "genre:hiphop german",
   "genre:hiphop deutsch",
-  "genre:hiphop ich",
+  "aggro berlin",
   "german rap",
   "german hiphop",
   "german hip hop",
@@ -151,4 +171,30 @@ export const poolFor = (source: CuratedSource): SongPool => {
   return source.genre === "deutschrap"
     ? limitToYears(pool, deutschrapYears)
     : pool;
+};
+
+const spotlightYears = 4;
+const earliestYear = 1970;
+
+/**
+ * A few single years, different at every refresh. A year has its own results,
+ * so this brings in songs that the broad searches never reach.
+ */
+export const spotlightQueries = ({
+  queries,
+  releaseYears,
+}: SongPool): PoolQuery[] => {
+  const thisYear = new Date().getFullYear();
+  const [first, last] = releaseYears ?? [earliestYear, thisYear];
+  const years = Array.from(
+    { length: Math.min(last, thisYear) - first + 1 },
+    (_, index) => first + index,
+  );
+  const picks = shuffle(queries);
+  return shuffle(years)
+    .slice(0, spotlightYears)
+    .flatMap((year, index) => {
+      const query = picks[index % picks.length];
+      return query ? [{ ...query, yearRange: String(year), pages: 2 }] : [];
+    });
 };

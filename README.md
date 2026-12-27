@@ -17,6 +17,7 @@ games built on Spotify).
   public Spotify playlist.
 - Variety rules: no duplicate releases of a song, and one song per artist and
   album. A small source loosens this step by step.
+- Each day a pool also searches a few random years, so it keeps changing.
 - Genre and decade pairs with too few songs are greyed out.
 - Match and bracket statistics per song, plus a top ten.
 - Songs from the last four battles are only used again when a source has
