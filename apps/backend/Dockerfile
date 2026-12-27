@@ -1,6 +1,6 @@
 FROM node:26.13.1-bookworm-slim AS build
 
-RUN npm install --global pnpm@12.18.0
+RUN npm install --global pnpm@12.31.0
 WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
