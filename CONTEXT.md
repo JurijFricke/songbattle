@@ -26,8 +26,24 @@ one replaced.
 - Only `config.ts` reads environment variables; answer errors with `AppError`.
 - Add tests with every change and keep the README true.
 
+## What we know about Spotify's search (measured 2026-12-27)
+
+- A broken query does not fail: it returns songs with popularity 0. Judge a
+  query by popularity and artists, not by the number of results.
+- `genre:hiphop` works; `genre:hip-hop` and `genre:rap` do not. There is no
+  usable genre filter for alternative or German music.
+- One search gives at most 1000 results. Single years have their own results,
+  so they add songs to a capped search, but not to one that has run out.
+- Rate limits appear at roughly a hundred or more requests in a burst. Markets
+  are searched one after the other because of this.
+- The pairs greyed out in `packages/contracts` had too few songs on that day.
+  Measure again before changing them.
+- The developer terms forbid building a permanent database of Spotify content,
+  so the song cache is not to be grown into a library.
+
 ## Checkpoint log
 
+- 2026-12-27 — main — more genres, deeper pools, no repeats between battles, tool upgrades
 - 2026-12-09 16:44 UTC — main — docs: add next-session suggestions to CONTEXT.md
 - 2026-12-09 16:40 UTC — main — docs: document dev branch deletion and GitHub Flow
 - 2026-12-09 16:33 UTC — main — chore: clean up workspace, fix HallOfFame/shutdown bugs, switch to GitHub Flow, merge dev to main
