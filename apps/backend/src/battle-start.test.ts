@@ -83,11 +83,19 @@ describe("starting a battle over HTTP", () => {
     expect(response.body.requestedCount).toBe(16);
   });
 
+  it("refuses a genre and decade that cannot fill a tournament", async () => {
+    const response = await request(createApp()).get(
+      "/api/songs?decade=1980s&genre=deutschrap",
+    );
+
+    expect(response.status).toBe(400);
+  });
+
   it("says so when the filters leave too few songs", async () => {
     const empty = spotify(async () => ({ tracks: { items: [] } }));
 
     const response = await request(createApp({ spotify: empty })).get(
-      `/api/songs?decade=1970s&genre=${genreSchema.enum["hip-hop"]}`,
+      `/api/songs?decade=1970s&genre=${genreSchema.enum.rock}`,
     );
 
     expect(response.status).toBe(422);

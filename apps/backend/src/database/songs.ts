@@ -5,31 +5,37 @@ import { db } from "./client.js";
 import { battleSessionSongs, songs, songStats } from "./schema.js";
 import { toSong, toSongRow } from "./song-mapper.js";
 
+const rowsPerInsert = 500;
+
 export const saveSongs = async (
   songsToSave: readonly Song[],
 ): Promise<void> => {
   if (songsToSave.length === 0) return;
   const timestamp = Date.now();
 
-  await db
-    .insert(songs)
-    .values(songsToSave.map((song) => toSongRow(song, timestamp)))
-    .onConflictDoUpdate({
-      target: songs.id,
-      set: {
-        title: sql`excluded.title`,
-        artistsJson: sql`excluded.artists_json`,
-        albumName: sql`excluded.album_name`,
-        albumImageUrl: sql`excluded.album_image_url`,
-        releaseDate: sql`excluded.release_date`,
-        releaseYear: sql`excluded.release_year`,
-        durationMs: sql`excluded.duration_ms`,
-        popularity: sql`excluded.popularity`,
-        spotifyUri: sql`excluded.spotify_uri`,
-        embedUrl: sql`excluded.embed_url`,
-        updatedAt: timestamp,
-      },
-    });
+  // One statement can only carry so many values.
+  for (let start = 0; start < songsToSave.length; start += rowsPerInsert) {
+    const batch = songsToSave.slice(start, start + rowsPerInsert);
+    await db
+      .insert(songs)
+      .values(batch.map((song) => toSongRow(song, timestamp)))
+      .onConflictDoUpdate({
+        target: songs.id,
+        set: {
+          title: sql`excluded.title`,
+          artistsJson: sql`excluded.artists_json`,
+          albumName: sql`excluded.album_name`,
+          albumImageUrl: sql`excluded.album_image_url`,
+          releaseDate: sql`excluded.release_date`,
+          releaseYear: sql`excluded.release_year`,
+          durationMs: sql`excluded.duration_ms`,
+          popularity: sql`excluded.popularity`,
+          spotifyUri: sql`excluded.spotify_uri`,
+          embedUrl: sql`excluded.embed_url`,
+          updatedAt: timestamp,
+        },
+      });
+  }
 };
 
 export const getSongCount = async (): Promise<number> => {

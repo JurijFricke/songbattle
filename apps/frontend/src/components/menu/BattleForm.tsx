@@ -92,7 +92,7 @@ const BattleForm = ({ labelledBy, onStart }: BattleFormProps) => {
           name="decade"
           label={optionalLabel("Decade")}
           value={decade}
-          options={decadeOptions}
+          options={decadeOptions(genreSchema.safeParse(genre).data)}
           onChange={setDecade}
           disabled={hasPlaylist}
         />
@@ -101,7 +101,7 @@ const BattleForm = ({ labelledBy, onStart }: BattleFormProps) => {
           name="genre"
           label={optionalLabel("Genre")}
           value={genre}
-          options={genreOptions}
+          options={genreOptions(decadeSchema.safeParse(decade).data)}
           onChange={setGenre}
           disabled={hasPlaylist}
         />

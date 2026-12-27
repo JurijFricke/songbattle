@@ -4,7 +4,10 @@ import {
   type BattleResponse,
   type BattleSource,
 } from "@songbattle/contracts";
-import { createBattleSession } from "../database/sessions.js";
+import {
+  createBattleSession,
+  getRecentSessionSongs,
+} from "../database/sessions.js";
 import { selectBracket } from "../domain/bracket.js";
 import type { SongLibrary } from "./song-library.js";
 
@@ -13,11 +16,18 @@ export type StartBattle = (
   requestedCount: number,
 ) => Promise<BattleResponse>;
 
+/** With the new one, this many battles plus one share no songs. */
+const battlesWithoutRepeats = 4;
+
 /** Draws a bracket from the source and opens a session for it. */
 export const createBattleStarter =
   (library: SongLibrary): StartBattle =>
   async (source, requestedCount) => {
-    const bracket = selectBracket(await library(source), requestedCount);
+    const bracket = selectBracket(
+      await library(source),
+      requestedCount,
+      await getRecentSessionSongs(battlesWithoutRepeats),
+    );
     const sessionId = randomUUID();
     await createBattleSession({
       id: sessionId,

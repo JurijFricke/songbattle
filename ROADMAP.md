@@ -21,8 +21,8 @@ games built on Spotify. The app stays private, behind a login.
 ### M2. Every menu option works (done 2026-12-19)
 
 - [x] All nine genres, six decades and random fill a 256-song bracket.
-      Hip-hop, alternative and German are built from curated artist lists in
-      `apps/backend/src/services/pool-artists.ts`.
+      Alternative and German are built from combined searches in
+      `apps/backend/src/services/song-pools.ts`.
 - [x] Decade and genre can be combined.
 - [x] "Random" no longer includes other visitors' playlists.
 - [x] Playlist share links with a locale and `spotify:playlist:` URIs work, and

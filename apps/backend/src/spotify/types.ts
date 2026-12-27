@@ -11,6 +11,7 @@ export const spotifyTrackSchema = z.object({
   duration_ms: z.number().int().nonnegative(),
   popularity: z.number().int().min(0).max(100),
   uri: z.string(),
+  external_ids: z.object({ isrc: z.string().optional() }).optional(),
   artists: z.array(z.object({ name: z.string().min(1) })),
   album: z.object({
     name: z.string().min(1),

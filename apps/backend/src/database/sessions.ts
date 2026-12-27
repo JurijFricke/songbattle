@@ -1,7 +1,14 @@
-import { eq, inArray, lt } from "drizzle-orm";
+import type { Song } from "@songbattle/contracts";
+import { desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { AppError } from "../errors.js";
 import { db, type Executor, type Transaction } from "./client.js";
-import { battleSessions, battleSessionSongs, battleVotes } from "./schema.js";
+import {
+  battleSessions,
+  battleSessionSongs,
+  battleVotes,
+  songs,
+} from "./schema.js";
+import { toSong } from "./song-mapper.js";
 import { addStats } from "./stats.js";
 
 export interface NewBattleSession {
@@ -32,6 +39,29 @@ export const createBattleSession = async ({
       })),
     );
   });
+};
+
+/** Songs of the latest sessions, finished or not; the newest session first. */
+export const getRecentSessionSongs = async (
+  sessionCount: number,
+): Promise<Song[]> => {
+  // The row id settles sessions started within the same millisecond.
+  const newestFirst = [desc(battleSessions.startedAt), desc(sql`rowid`)];
+  const recent = await db
+    .select({ id: battleSessions.id })
+    .from(battleSessions)
+    .orderBy(...newestFirst)
+    .limit(sessionCount);
+  const ids = recent.map(({ id }) => id);
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({ sessionId: battleSessionSongs.sessionId, song: songs })
+    .from(battleSessionSongs)
+    .innerJoin(songs, eq(songs.id, battleSessionSongs.songId))
+    .where(inArray(battleSessionSongs.sessionId, ids));
+  return rows
+    .sort((a, b) => ids.indexOf(a.sessionId) - ids.indexOf(b.sessionId))
+    .map(({ song }) => toSong(song));
 };
 
 export const requireSessionRow = async (

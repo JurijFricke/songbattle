@@ -61,6 +61,19 @@ describe("SpotifyClient", () => {
     });
   });
 
+  it("lists the main market first and searches the one asked for", async () => {
+    const { apiRequests } = spotifyApi([]);
+    const client = new SpotifyClient({
+      ...options,
+      extraSearchMarkets: ["US", "DE"],
+    });
+
+    await client.searchTracks("genre:rock", undefined, 0, "US");
+
+    expect(client.searchMarkets).toEqual(["DE", "US"]);
+    expect(apiRequests()[0]).toContain("market=US");
+  });
+
   it("reads playlist pages", async () => {
     const { apiRequests } = spotifyApi([
       () => json({ items: [], next: null, total: 0 }),

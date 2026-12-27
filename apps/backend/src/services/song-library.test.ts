@@ -6,7 +6,7 @@ import { selectBracket } from "../domain/bracket.js";
 import type { SpotifyGateway } from "../spotify/client.js";
 import { SpotifyApiError } from "../spotify/errors.js";
 import type { SpotifyTrack } from "../spotify/types.js";
-import { poolFor } from "./song-pools.js";
+import { poolFor, spotlightQueries } from "./song-pools.js";
 import { createSongLibrary } from "./song-library.js";
 
 beforeAll(async () => {
@@ -47,7 +47,9 @@ const spotify: SpotifyGateway = {
   searchTracks: async () => ({ tracks: { items: [] } }),
   getPlaylistTracks: async () => ({ items: [], next: null, total: 0 }),
 };
-const library = createSongLibrary(spotify);
+// Random single years would make the number of searches unpredictable.
+const noSpotlight = () => [];
+const library = createSongLibrary(spotify, noSpotlight);
 const resolveBattleSongs = async (source: BattleSource, count: number) =>
   selectBracket(await library(source), count);
 
@@ -59,18 +61,154 @@ describe("song pools", () => {
       ).toBeGreaterThan(0);
     }
   });
+});
 
-  it.each(["hip-hop", "alternative", "german"] as const)(
-    "builds %s from artists because Spotify has no usable filter",
-    (genre) => {
-      const { queries } = poolFor({ type: "curated", genre });
+describe("several markets", () => {
+  it("finishes one market before the next and merges the results", async () => {
+    const markets: (string | undefined)[] = [];
+    const twoMarkets = createSongLibrary(
+      {
+        ...spotify,
+        searchMarkets: ["DE", "US"],
+        searchTracks: async (_query, _years, _offset, market) => {
+          markets.push(market);
+          return page(1);
+        },
+      },
+      noSpotlight,
+    );
 
-      expect(queries.length).toBeGreaterThanOrEqual(20);
-      expect(queries.every(({ query }) => query.startsWith("artist:"))).toBe(
-        true,
-      );
-    },
-  );
+    const songs = await twoMarkets({ type: "curated", genre: "rock" });
+
+    expect(markets).toEqual(Array(20).fill(["DE", "US"]).flat());
+    expect(songs).toHaveLength(40);
+  });
+});
+
+describe("german music", () => {
+  it("keeps only recordings from German-speaking countries", async () => {
+    const german = createSongLibrary(
+      {
+        ...spotify,
+        searchTracks: async () => ({
+          tracks: {
+            items: ["CH", "GB"].map((country) =>
+              makeTrack({
+                name: `From ${country}`,
+                external_ids: { isrc: `${country}ABC0000001` },
+              }),
+            ),
+          },
+        }),
+      },
+      noSpotlight,
+    );
+
+    const songs = await german({ type: "curated", genre: "german" });
+
+    expect([...new Set(songs.map((song) => song.title))]).toEqual(["From CH"]);
+  });
+});
+
+describe("deutschrap", () => {
+  it("keeps only German, Austrian and Swiss recordings", async () => {
+    const from = (country: string) =>
+      makeTrack({
+        name: `From ${country}`,
+        external_ids: { isrc: `${country}ABC0000001` },
+        album: { name: "A", release_date: "2015-01-01", images: [] },
+      });
+    const german = createSongLibrary(
+      {
+        ...spotify,
+        searchTracks: async () => ({
+          tracks: { items: [from("DE"), from("AT"), from("US"), makeTrack()] },
+        }),
+      },
+      noSpotlight,
+    );
+
+    const songs = await german({ type: "curated", genre: "deutschrap" });
+
+    expect([...new Set(songs.map((song) => song.title))].sort()).toEqual([
+      "From AT",
+      "From DE",
+    ]);
+  });
+
+  it("starts in 2000 when no decade is chosen", () => {
+    const pool = poolFor({ type: "curated", genre: "deutschrap" });
+
+    expect(pool.releaseYears?.[0]).toBe(2000);
+  });
+});
+
+describe("single years that change with every refresh", () => {
+  it("stay within the pool's years and keep its filters", () => {
+    const pool = poolFor({
+      type: "curated",
+      genre: "german",
+      decade: "1980s",
+    });
+
+    const spotlight = spotlightQueries(pool);
+
+    expect(new Set(spotlight.map(({ yearRange }) => yearRange)).size).toBe(4);
+    for (const { yearRange, isrcCountries } of spotlight) {
+      expect(Number(yearRange)).toBeGreaterThanOrEqual(1980);
+      expect(Number(yearRange)).toBeLessThanOrEqual(1989);
+      expect(isrcCountries).toContain("DE");
+    }
+  });
+
+  it("are searched along with the broad searches", async () => {
+    const search = vi.spyOn(spotify, "searchTracks");
+
+    await createSongLibrary(spotify)({ type: "curated", genre: "rock" });
+
+    const years = search.mock.calls.map(([, range]) => range);
+    expect(years.filter(Boolean)).toHaveLength(4);
+  });
+});
+
+describe("how deep a pool is read", () => {
+  it("stops once the pool is big enough", async () => {
+    const search = vi
+      .spyOn(spotify, "searchTracks")
+      .mockImplementation(async () => page(50));
+
+    await library({ type: "curated", genre: "alternative" });
+
+    // Five searches could read 20 pages each; 40 pages of 50 are enough.
+    expect(search).toHaveBeenCalledTimes(40);
+  });
+
+  it("gives up on a search that fails and keeps the rest", async () => {
+    const search = vi
+      .spyOn(spotify, "searchTracks")
+      .mockImplementation(async (query) => {
+        if (query === "genre:indie") throw new Error("busy");
+        return page(50);
+      });
+
+    const songs = await library({ type: "curated", genre: "indie" });
+
+    expect(songs).toHaveLength(1000);
+    expect(
+      search.mock.calls.filter(([query]) => query === "genre:indie"),
+    ).toHaveLength(1);
+  });
+});
+
+describe("genre spellings", () => {
+  it.each([
+    ["hip-hop", "genre:hiphop"],
+    ["indie-pop", 'genre:"indie pop"'],
+  ] as const)("searches %s as Spotify understands it", (genre, expected) => {
+    const { queries } = poolFor({ type: "curated", genre });
+
+    expect(queries.map(({ query }) => query)).toEqual([expected]);
+  });
 });
 
 describe("combined decade and genre", () => {
@@ -133,36 +271,18 @@ describe("combined decade and genre", () => {
 });
 
 describe("drawing a bracket from a source", () => {
-  it("fills a 256-song genre bracket from several result pages", async () => {
+  it("fills the biggest genre bracket from several result pages", async () => {
     const search = vi
       .spyOn(spotify, "searchTracks")
       .mockImplementation(async () => page(50));
 
     const result = await resolveBattleSongs(
       { type: "curated", genre: "rock" },
-      256,
+      128,
     );
 
-    expect(result.effectiveCount).toBe(256);
+    expect(result.effectiveCount).toBe(128);
     expect(search.mock.calls.map((call) => call[2])).toContain(350);
-  });
-
-  it("keeps only tracks led by the artist an artist pool asked for", async () => {
-    vi.spyOn(spotify, "searchTracks").mockImplementation(async (query) => {
-      const name = query.slice('artist:"'.length, -1);
-      const byArtist = page(2, { artists: [{ name }] }).tracks.items;
-      const lookalike = makeTrack({ artists: [{ name: `${name} Junior` }] });
-      const featured = makeTrack({ artists: [{ name: "Other" }, { name }] });
-      return { tracks: { items: [...byArtist, lookalike, featured] } };
-    });
-    const source = { type: "curated", genre: "hip-hop" } as const;
-    const artists = poolFor(source).queries.map((query) => query.leadArtist);
-
-    const result = await resolveBattleSongs(source, 32);
-
-    expect(
-      result.songs.every((song) => artists.includes(song.artists[0])),
-    ).toBe(true);
   });
 
   it("serves the cached pool without asking Spotify again", async () => {

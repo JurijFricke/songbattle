@@ -42,13 +42,15 @@ export const config = {
   },
   retention: {
     sessionDays: integer("SESSION_RETENTION_DAYS", 30),
-    songCacheMaxSize: integer("SONG_POOL_MAX_SIZE", 20_000),
+    songCacheMaxSize: integer("SONG_POOL_MAX_SIZE", 100_000),
     playlistCacheTtlMs: integer("SONG_CACHE_TTL_SECONDS", 86_400) * 1000,
   },
   spotify: {
     clientId: text("SPOTIFY_CLIENT_ID") ?? "",
     clientSecret: text("SPOTIFY_CLIENT_SECRET") ?? "",
     market: text("SPOTIFY_MARKET") ?? "DE",
+    // Also searched for the app's own pools, after the main market.
+    extraSearchMarkets: list("SPOTIFY_EXTRA_MARKETS") ?? ["US"],
     maxAttempts: integer("SPOTIFY_MAX_ATTEMPTS", 3),
     maxRetryDelayMs: integer("SPOTIFY_MAX_RETRY_DELAY_SECONDS", 10) * 1000,
   },

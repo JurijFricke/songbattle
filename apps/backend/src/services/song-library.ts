@@ -8,6 +8,7 @@ import { pruneSongCache, saveSongs } from "../database/songs.js";
 import { createSingleFlight } from "../lib/single-flight.js";
 import type { SpotifyGateway } from "../spotify/client.js";
 import { curatedSupply } from "./curated-supply.js";
+import { spotlightQueries } from "./song-pools.js";
 import { playlistSupply } from "./playlist-supply.js";
 import type { FetchedSongs, SongSupply } from "./song-supply.js";
 
@@ -44,14 +45,17 @@ const loadThroughCache = async ({
 
 export type SongLibrary = (source: BattleSource) => Promise<Song[]>;
 
-export const createSongLibrary = (spotify: SpotifyGateway): SongLibrary => {
+export const createSongLibrary = (
+  spotify: SpotifyGateway,
+  spotlight = spotlightQueries,
+): SongLibrary => {
   // Concurrent requests for the same source share one Spotify refresh.
   const singleFlight = createSingleFlight<Song[]>();
   return async (source) => {
     const supply =
       source.type === "playlist"
         ? playlistSupply(spotify, source.playlistUrl)
-        : curatedSupply(spotify, source);
+        : curatedSupply(spotify, source, spotlight);
     return singleFlight(supply.cacheKey, () => loadThroughCache(supply));
   };
 };
