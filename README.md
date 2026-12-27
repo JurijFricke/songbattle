@@ -28,7 +28,7 @@ games built on Spotify).
 
 ## Run it locally
 
-You need Node.js 24–26, pnpm 12.18.0 and a
+You need Node.js 24–26, pnpm 12.31.0 and a
 [Spotify app](https://developer.spotify.com/dashboard) (client ID and secret).
 
 ```bash
