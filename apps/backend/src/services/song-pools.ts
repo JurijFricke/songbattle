@@ -1,5 +1,4 @@
 import type { BattleSource, Genre } from "@songbattle/contracts";
-import { alternativeArtists, germanArtists } from "./pool-artists.js";
 import { poolKeyPrefix } from "../database/playlist-cache.js";
 
 export interface PoolQuery {
@@ -8,8 +7,6 @@ export interface PoolQuery {
   pages: number;
   /** Keep only recordings registered in these countries (from the ISRC). */
   isrcCountries?: readonly string[];
-  /** Keep only tracks led by this artist; the search itself matches loosely. */
-  leadArtist?: string;
 }
 
 /** Spotify returns at most 1000 results per search, 50 to a page. */
@@ -20,16 +17,26 @@ const filterQuery = (query: string): PoolQuery => ({
   pages: maximumPages,
 });
 
-const artistQueries = (artists: readonly string[]): PoolQuery[] =>
-  artists.map((artist) => ({
-    query: `artist:"${artist}"`,
-    pages: maximumPages,
-    leadArtist: artist,
+// Spotify has no filter for German music, so several searches that lean German
+// are combined and narrowed to German, Austrian and Swiss recordings.
+const germanSpeaking = (...queries: string[]): PoolQuery[] =>
+  queries.map((query) => ({
+    ...filterQuery(query),
+    isrcCountries: ["DE", "AT", "CH"],
   }));
 
-// Spotify has no filter for German rap, so several searches that lean German
-// are combined and narrowed to German, Austrian and Swiss recordings.
-const deutschrapQueries: readonly PoolQuery[] = [
+const germanQueries = germanSpeaking(
+  "genre:pop german",
+  "genre:rock german",
+  "genre:pop ich",
+  "genre:rock ich",
+  "genre:pop du",
+  "german pop",
+  "german rock",
+  "deutsch",
+);
+
+const deutschrapQueries = germanSpeaking(
   "genre:hiphop german",
   "genre:hiphop deutsch",
   "genre:hiphop ich",
@@ -37,17 +44,23 @@ const deutschrapQueries: readonly PoolQuery[] = [
   "german hiphop",
   "german hip hop",
   "deutschrap",
-].map((query) => ({
-  ...filterQuery(query),
-  isrcCountries: ["DE", "AT", "CH"],
-}));
+);
+
+// "genre:alternative" returns junk, so neighbouring searches stand in for it.
+const alternativeQueries: readonly PoolQuery[] = [
+  "alternative rock",
+  "alternative",
+  "genre:indie-rock",
+  "genre:punk",
+  "grunge",
+].map(filterQuery);
 
 const genrePools: Record<Genre, readonly PoolQuery[]> = {
   pop: [filterQuery("genre:pop")],
   "indie-pop": [filterQuery('genre:"indie pop"')],
   rock: [filterQuery("genre:rock")],
   indie: [filterQuery("genre:indie"), filterQuery('genre:"indie rock"')],
-  alternative: artistQueries(alternativeArtists),
+  alternative: alternativeQueries,
   punk: [filterQuery("genre:punk")],
   metal: [filterQuery("genre:metal")],
   "hip-hop": [filterQuery("genre:hiphop")],
@@ -62,7 +75,7 @@ const genrePools: Record<Genre, readonly PoolQuery[]> = {
   jazz: [filterQuery("genre:jazz")],
   blues: [filterQuery("genre:blues")],
   "j-pop": [filterQuery("genre:j-pop")],
-  german: artistQueries(germanArtists),
+  german: germanQueries,
   deutschrap: deutschrapQueries,
   soundtrack: [filterQuery("genre:soundtrack")],
   christmas: [filterQuery("genre:christmas")],
@@ -82,7 +95,7 @@ const randomPool: readonly PoolQuery[] = [
     "genre:electronic",
     "genre:hiphop",
   ].map(filterQuery),
-  ...artistQueries(germanArtists.slice(0, 6)),
+  ...germanSpeaking("genre:pop german", "genre:rock ich"),
 ];
 
 export interface SongPool {

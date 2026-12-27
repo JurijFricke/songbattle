@@ -9,10 +9,10 @@ import type { FetchedSongs } from "./song-supply.js";
 const searchConcurrency = 6;
 
 /**
- * Enough different songs for five of the biggest brackets without a repeat,
- * with some to spare.
+ * Where reading a pool stops. Far more than the 640 that five of the biggest
+ * brackets need, so that battles stay varied.
  */
-const targetSongs = 800;
+const targetSongs = 2000;
 
 /** One query in one market, fetched page by page until it runs dry. */
 interface Search {
@@ -22,9 +22,6 @@ interface Search {
 }
 
 export type ReleaseYears = readonly [number, number] | undefined;
-
-const isLedBy = (song: Song, artist: string): boolean =>
-  song.artists[0]?.toLowerCase() === artist.toLowerCase();
 
 const isRegisteredIn = (
   track: SpotifyTrack | null,
@@ -45,7 +42,7 @@ const searchPage = async (
   page: number,
   years: ReleaseYears,
 ): Promise<Song[]> => {
-  const { query, yearRange, leadArtist, isrcCountries } = search.query;
+  const { query, yearRange, isrcCountries } = search.query;
   const response = await spotify.searchTracks(
     query,
     yearRange,
@@ -57,10 +54,7 @@ const searchPage = async (
   search.exhausted = items.length === 0;
   return normalizeTracks(
     items.filter((track) => isRegisteredIn(track, isrcCountries)),
-  ).filter(
-    (song) =>
-      releasedWithin(song, years) && (!leadArtist || isLedBy(song, leadArtist)),
-  );
+  ).filter((song) => releasedWithin(song, years));
 };
 
 const settleInBatches = async <T, R>(

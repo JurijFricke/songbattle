@@ -53,7 +53,6 @@ export type Genre = z.infer<typeof genreSchema>;
  */
 const unavailableDecades: Partial<Record<Genre, readonly Decade[]>> = {
   deutschrap: ["1970s", "1980s", "1990s"],
-  german: ["1970s"],
   "hip-hop": ["1970s"],
   metal: ["1970s"],
 };

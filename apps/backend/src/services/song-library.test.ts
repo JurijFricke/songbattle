@@ -59,18 +59,6 @@ describe("song pools", () => {
       ).toBeGreaterThan(0);
     }
   });
-
-  it.each(["alternative", "german"] as const)(
-    "builds %s from artists because Spotify has no usable filter",
-    (genre) => {
-      const { queries } = poolFor({ type: "curated", genre });
-
-      expect(queries.length).toBeGreaterThanOrEqual(20);
-      expect(queries.every(({ query }) => query.startsWith("artist:"))).toBe(
-        true,
-      );
-    },
-  );
 });
 
 describe("several markets", () => {
@@ -89,6 +77,28 @@ describe("several markets", () => {
 
     expect(markets).toEqual(Array(20).fill(["DE", "US"]).flat());
     expect(songs).toHaveLength(40);
+  });
+});
+
+describe("german music", () => {
+  it("keeps only recordings from German-speaking countries", async () => {
+    const german = createSongLibrary({
+      ...spotify,
+      searchTracks: async () => ({
+        tracks: {
+          items: ["CH", "GB"].map((country) =>
+            makeTrack({
+              name: `From ${country}`,
+              external_ids: { isrc: `${country}ABC0000001` },
+            }),
+          ),
+        },
+      }),
+    });
+
+    const songs = await german({ type: "curated", genre: "german" });
+
+    expect([...new Set(songs.map((song) => song.title))]).toEqual(["From CH"]);
   });
 });
 
@@ -123,14 +133,15 @@ describe("deutschrap", () => {
 });
 
 describe("how deep a pool is read", () => {
-  it("stops once there are songs for five big brackets", async () => {
+  it("stops once the pool is big enough", async () => {
     const search = vi
       .spyOn(spotify, "searchTracks")
       .mockImplementation(async () => page(50));
 
-    await library({ type: "curated", genre: "reggae" });
+    await library({ type: "curated", genre: "alternative" });
 
-    expect(search).toHaveBeenCalledTimes(16);
+    // Five searches could read 20 pages each; 40 pages of 50 are enough.
+    expect(search).toHaveBeenCalledTimes(40);
   });
 
   it("gives up on a search that fails and keeps the rest", async () => {
@@ -143,7 +154,7 @@ describe("how deep a pool is read", () => {
 
     const songs = await library({ type: "curated", genre: "indie" });
 
-    expect(songs.length).toBeGreaterThanOrEqual(800);
+    expect(songs).toHaveLength(1000);
     expect(
       search.mock.calls.filter(([query]) => query === "genre:indie"),
     ).toHaveLength(1);
@@ -233,24 +244,6 @@ describe("drawing a bracket from a source", () => {
 
     expect(result.effectiveCount).toBe(128);
     expect(search.mock.calls.map((call) => call[2])).toContain(350);
-  });
-
-  it("keeps only tracks led by the artist an artist pool asked for", async () => {
-    vi.spyOn(spotify, "searchTracks").mockImplementation(async (query) => {
-      const name = query.slice('artist:"'.length, -1);
-      const byArtist = page(2, { artists: [{ name }] }).tracks.items;
-      const lookalike = makeTrack({ artists: [{ name: `${name} Junior` }] });
-      const featured = makeTrack({ artists: [{ name: "Other" }, { name }] });
-      return { tracks: { items: [...byArtist, lookalike, featured] } };
-    });
-    const source = { type: "curated", genre: "german" } as const;
-    const artists = poolFor(source).queries.map((query) => query.leadArtist);
-
-    const result = await resolveBattleSongs(source, 32);
-
-    expect(
-      result.songs.every((song) => artists.includes(song.artists[0])),
-    ).toBe(true);
   });
 
   it("serves the cached pool without asking Spotify again", async () => {
