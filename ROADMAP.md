@@ -71,6 +71,33 @@ games built on Spotify. The app stays private, behind a login.
 - [x] Genre and decade pairs with too few songs are greyed out.
 - [x] pnpm, Vite, Vitest and TypeScript upgraded; Dependabot set up.
 
+### M8. Android app (planned)
+
+A private app for a few people, not on the Play Store. It is the existing web
+app, installable, then packaged as a Trusted Web Activity (TWA), which runs in
+Chrome. No rewrite and no second code base.
+
+Offline covers opening the app, continuing and finishing a bracket already
+started, and reading the last Hall of Fame. Playback and new battles need a
+connection.
+
+- [ ] Check on the phone first: the site in Chrome, signed in to Spotify, plays
+      full songs, also after "Add to Home screen".
+- [ ] Installable web app: check the manifest, add maskable icons and a service
+      worker (`vite-plugin-pwa` if it supports the current Vite).
+- [ ] Cache the app shell. Keep Spotify content only temporarily, as the
+      developer terms require.
+- [ ] Offline play: say clearly that there is no playback, queue votes and the
+      bracket result, and send them when back online.
+- [ ] Make sending a vote twice harmless in the API.
+- [ ] Offer "update available" instead of swapping versions mid-bracket.
+- [ ] Package with Bubblewrap, serve `/.well-known/assetlinks.json`, and keep
+      the signing key and its password outside the repository, with a backup.
+- [ ] Build a signed APK in CI and install it directly; friends get the file
+      and a login.
+- [ ] Tests: Vitest for the offline queue, API tests for repeated votes,
+      Playwright offline and reload runs, and a manual checklist on the phone.
+
 ## Ideas, not planned
 
 - Build favourite pools overnight, so that no first battle is slow.
