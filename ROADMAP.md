@@ -61,3 +61,20 @@ games built on Spotify. The app stays private, behind a login.
       tags.
 - [x] Licence (MIT).
 - [x] Project card on jurijfricke.me.
+
+### M7. More variety (done 2026-12-27)
+
+- [x] Thirteen more genres and deutschrap; the biggest bracket is now 128.
+- [x] Deeper pools from two markets, with a few random years at each rebuild.
+- [x] Five battles in a row share no songs.
+- [x] One song per artist and album where the source allows it.
+- [x] Genre and decade pairs with too few songs are greyed out.
+- [x] pnpm, Vite, Vitest and TypeScript upgraded; Dependabot set up.
+
+## Ideas, not planned
+
+- Build favourite pools overnight, so that no first battle is slow.
+- Keep a partly built pool briefly, so a rate limit does not rebuild it on
+  every battle.
+- Check for and report an outage (no uptime monitoring yet).
+- Restore a pulled backup once as a test.

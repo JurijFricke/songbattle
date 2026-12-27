@@ -17,7 +17,8 @@ games built on Spotify).
   public Spotify playlist.
 - Variety rules: no duplicate releases of a song, and one song per artist and
   album. A small source loosens this step by step.
-- Each day a pool also searches a few random years, so it keeps changing.
+- A pool is rebuilt after a day and then also searches a few random years, so
+  it keeps changing.
 - Genre and decade pairs with too few songs are greyed out.
 - Match and bracket statistics per song, plus a top ten.
 - Songs from the last four battles are only used again when a source has
@@ -25,6 +26,16 @@ games built on Spotify).
 - A reload continues the bracket; "New bracket" starts over.
 - Voting by keyboard (1 and 2, or the arrow keys), and a shareable result.
 - Optional login, with users kept in a plain text file.
+
+## Where the songs come from
+
+Spotify has no usable genre filter for some styles, so a genre is one or more
+searches, listed in
+[`song-pools.ts`](apps/backend/src/services/song-pools.ts). German and
+deutschrap keep only recordings registered in Germany, Austria or Switzerland
+(from the ISRC code), and alternative combines neighbouring searches. Each pool
+searches the German and then the US market until it holds about 2000 songs or
+the searches run out, and is cached for a day.
 
 ## Run it locally
 
@@ -153,6 +164,8 @@ updates, backups and restore are described in [`infra/README.md`](infra/README.m
 
 - Spotify's own editorial playlists cannot be read by other apps.
 - Playlists are read up to 1000 tracks.
+- The first battle from a pool can take 10 to 25 seconds while it is built.
+- Some stray songs slip into genres that are searched by keywords.
 - Some genre and decade pairs are greyed out because Spotify returns too few
   songs for them, such as hip-hop from the 1970s.
 - A decade means the release date of the version Spotify returns, so a song
