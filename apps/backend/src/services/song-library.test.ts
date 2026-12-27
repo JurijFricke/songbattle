@@ -60,7 +60,7 @@ describe("song pools", () => {
     }
   });
 
-  it.each(["hip-hop", "alternative", "german"] as const)(
+  it.each(["alternative", "german"] as const)(
     "builds %s from artists because Spotify has no usable filter",
     (genre) => {
       const { queries } = poolFor({ type: "curated", genre });
@@ -71,6 +71,94 @@ describe("song pools", () => {
       );
     },
   );
+});
+
+describe("several markets", () => {
+  it("finishes one market before the next and merges the results", async () => {
+    const markets: (string | undefined)[] = [];
+    const twoMarkets = createSongLibrary({
+      ...spotify,
+      searchMarkets: ["DE", "US"],
+      searchTracks: async (_query, _years, _offset, market) => {
+        markets.push(market);
+        return page(1);
+      },
+    });
+
+    const songs = await twoMarkets({ type: "curated", genre: "rock" });
+
+    expect(markets).toEqual(Array(20).fill(["DE", "US"]).flat());
+    expect(songs).toHaveLength(40);
+  });
+});
+
+describe("deutschrap", () => {
+  it("keeps only German, Austrian and Swiss recordings", async () => {
+    const from = (country: string) =>
+      makeTrack({
+        name: `From ${country}`,
+        external_ids: { isrc: `${country}ABC0000001` },
+        album: { name: "A", release_date: "2015-01-01", images: [] },
+      });
+    const german = createSongLibrary({
+      ...spotify,
+      searchTracks: async () => ({
+        tracks: { items: [from("DE"), from("AT"), from("US"), makeTrack()] },
+      }),
+    });
+
+    const songs = await german({ type: "curated", genre: "deutschrap" });
+
+    expect([...new Set(songs.map((song) => song.title))].sort()).toEqual([
+      "From AT",
+      "From DE",
+    ]);
+  });
+
+  it("starts in 2000 when no decade is chosen", () => {
+    const pool = poolFor({ type: "curated", genre: "deutschrap" });
+
+    expect(pool.releaseYears?.[0]).toBe(2000);
+  });
+});
+
+describe("how deep a pool is read", () => {
+  it("stops once there are songs for five big brackets", async () => {
+    const search = vi
+      .spyOn(spotify, "searchTracks")
+      .mockImplementation(async () => page(50));
+
+    await library({ type: "curated", genre: "reggae" });
+
+    expect(search).toHaveBeenCalledTimes(16);
+  });
+
+  it("gives up on a search that fails and keeps the rest", async () => {
+    const search = vi
+      .spyOn(spotify, "searchTracks")
+      .mockImplementation(async (query) => {
+        if (query === "genre:indie") throw new Error("busy");
+        return page(50);
+      });
+
+    const songs = await library({ type: "curated", genre: "indie" });
+
+    expect(songs.length).toBeGreaterThanOrEqual(800);
+    expect(
+      search.mock.calls.filter(([query]) => query === "genre:indie"),
+    ).toHaveLength(1);
+  });
+});
+
+describe("genre spellings", () => {
+  it.each([
+    ["hip-hop", "genre:hiphop"],
+    ["indie-pop", 'genre:"indie pop"'],
+  ] as const)("searches %s as Spotify understands it", (genre, expected) => {
+    const { queries } = poolFor({ type: "curated", genre });
+
+    expect(queries.map(({ query }) => query)).toEqual([expected]);
+  });
 });
 
 describe("combined decade and genre", () => {
@@ -133,17 +221,17 @@ describe("combined decade and genre", () => {
 });
 
 describe("drawing a bracket from a source", () => {
-  it("fills a 256-song genre bracket from several result pages", async () => {
+  it("fills the biggest genre bracket from several result pages", async () => {
     const search = vi
       .spyOn(spotify, "searchTracks")
       .mockImplementation(async () => page(50));
 
     const result = await resolveBattleSongs(
       { type: "curated", genre: "rock" },
-      256,
+      128,
     );
 
-    expect(result.effectiveCount).toBe(256);
+    expect(result.effectiveCount).toBe(128);
     expect(search.mock.calls.map((call) => call[2])).toContain(350);
   });
 
@@ -155,7 +243,7 @@ describe("drawing a bracket from a source", () => {
       const featured = makeTrack({ artists: [{ name: "Other" }, { name }] });
       return { tracks: { items: [...byArtist, lookalike, featured] } };
     });
-    const source = { type: "curated", genre: "hip-hop" } as const;
+    const source = { type: "curated", genre: "german" } as const;
     const artists = poolFor(source).queries.map((query) => query.leadArtist);
 
     const result = await resolveBattleSongs(source, 32);

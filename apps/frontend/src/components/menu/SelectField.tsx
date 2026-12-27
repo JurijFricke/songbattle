@@ -6,7 +6,11 @@ interface SelectFieldProps {
   name: string;
   label: ReactNode;
   value: string | number;
-  options: readonly { value: string | number; label: string }[];
+  options: readonly {
+    value: string | number;
+    label: string;
+    disabled?: boolean;
+  }[];
   onChange: (value: string) => void;
   disabled?: boolean;
 }
@@ -27,7 +31,11 @@ const SelectField = ({
       onChange={(event) => onChange(event.target.value)}
     >
       {options.map((option) => (
-        <option key={option.value} value={option.value}>
+        <option
+          key={option.value}
+          value={option.value}
+          disabled={option.disabled}
+        >
           {option.label}
         </option>
       ))}

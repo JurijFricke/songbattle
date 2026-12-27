@@ -1,41 +1,71 @@
-import type { BattleSource, Decade, Genre } from "@songbattle/contracts";
-import {
-  alternativeArtists,
-  germanArtists,
-  hipHopArtists,
-} from "./pool-artists.js";
+import type { BattleSource, Genre } from "@songbattle/contracts";
+import { alternativeArtists, germanArtists } from "./pool-artists.js";
 import { poolKeyPrefix } from "../database/playlist-cache.js";
 
 export interface PoolQuery {
   query: string;
   yearRange?: string;
   pages: number;
+  /** Keep only recordings registered in these countries (from the ISRC). */
+  isrcCountries?: readonly string[];
   /** Keep only tracks led by this artist; the search itself matches loosely. */
   leadArtist?: string;
 }
 
-const filterQuery = (query: string, pages: number): PoolQuery => ({
+/** Spotify returns at most 1000 results per search, 50 to a page. */
+const maximumPages = 20;
+
+const filterQuery = (query: string): PoolQuery => ({
   query,
-  pages,
+  pages: maximumPages,
 });
 
 const artistQueries = (artists: readonly string[]): PoolQuery[] =>
   artists.map((artist) => ({
     query: `artist:"${artist}"`,
-    pages: 1,
+    pages: maximumPages,
     leadArtist: artist,
   }));
 
+// Spotify has no filter for German rap, so several searches that lean German
+// are combined and narrowed to German, Austrian and Swiss recordings.
+const deutschrapQueries: readonly PoolQuery[] = [
+  "genre:hiphop german",
+  "genre:hiphop deutsch",
+  "genre:hiphop ich",
+  "german rap",
+  "german hiphop",
+  "german hip hop",
+  "deutschrap",
+].map((query) => ({
+  ...filterQuery(query),
+  isrcCountries: ["DE", "AT", "CH"],
+}));
+
 const genrePools: Record<Genre, readonly PoolQuery[]> = {
-  pop: [filterQuery("genre:pop", 8)],
-  rock: [filterQuery("genre:rock", 8)],
-  indie: [filterQuery("genre:indie", 4), filterQuery('genre:"indie rock"', 4)],
-  "r-n-b": [filterQuery("genre:r&b", 8)],
-  dance: [filterQuery("genre:dance", 8)],
-  metal: [filterQuery("genre:metal", 8)],
-  "hip-hop": artistQueries(hipHopArtists),
+  pop: [filterQuery("genre:pop")],
+  "indie-pop": [filterQuery('genre:"indie pop"')],
+  rock: [filterQuery("genre:rock")],
+  indie: [filterQuery("genre:indie"), filterQuery('genre:"indie rock"')],
   alternative: artistQueries(alternativeArtists),
+  punk: [filterQuery("genre:punk")],
+  metal: [filterQuery("genre:metal")],
+  "hip-hop": [filterQuery("genre:hiphop")],
+  "r-n-b": [filterQuery("genre:r&b")],
+  soul: [filterQuery("genre:soul")],
+  dance: [filterQuery("genre:dance")],
+  electronic: [filterQuery("genre:electronic")],
+  country: [filterQuery("genre:country")],
+  folk: [filterQuery("genre:folk")],
+  latin: [filterQuery("genre:latin")],
+  reggae: [filterQuery("genre:reggae")],
+  jazz: [filterQuery("genre:jazz")],
+  blues: [filterQuery("genre:blues")],
+  "j-pop": [filterQuery("genre:j-pop")],
   german: artistQueries(germanArtists),
+  deutschrap: deutschrapQueries,
+  soundtrack: [filterQuery("genre:soundtrack")],
+  christmas: [filterQuery("genre:christmas")],
 };
 
 const randomPool: readonly PoolQuery[] = [
@@ -50,8 +80,8 @@ const randomPool: readonly PoolQuery[] = [
     "genre:country",
     "genre:latin",
     "genre:electronic",
-  ].map((query) => filterQuery(query, 1)),
-  ...artistQueries(hipHopArtists.slice(0, 6)),
+    "genre:hiphop",
+  ].map(filterQuery),
   ...artistQueries(germanArtists.slice(0, 6)),
 ];
 
@@ -69,7 +99,7 @@ const decadeQueries: readonly PoolQuery[] = [
   "genre:rock",
   "genre:soul",
   "genre:dance",
-].map((query) => filterQuery(query, 4));
+].map(filterQuery);
 
 const queriesFor = ({ decade, genre }: CuratedSource): readonly PoolQuery[] => {
   if (genre) return genrePools[genre];
@@ -84,20 +114,28 @@ const keyFor = ({ decade, genre }: CuratedSource): string => {
   return `${poolKeyPrefix}${filters.join(":") || "random"}`;
 };
 
-const limitToDecade = (pool: SongPool, decade: Decade): SongPool => {
-  const start = Number.parseInt(decade, 10);
-  const end = start + 9;
-  return {
-    ...pool,
-    releaseYears: [start, end],
-    queries: pool.queries.map((query) => ({
-      ...query,
-      yearRange: `${start}-${end}`,
-    })),
-  };
-};
+const limitToYears = (
+  pool: SongPool,
+  [first, last]: readonly [number, number],
+): SongPool => ({
+  ...pool,
+  releaseYears: [first, last],
+  queries: pool.queries.map((query) => ({
+    ...query,
+    yearRange: `${first}-${last}`,
+  })),
+});
+
+/** German rap only took off around the turn of the century. */
+const deutschrapYears = [2000, 2029] as const;
 
 export const poolFor = (source: CuratedSource): SongPool => {
   const pool = { key: keyFor(source), queries: queriesFor(source) };
-  return source.decade ? limitToDecade(pool, source.decade) : pool;
+  if (source.decade) {
+    const start = Number.parseInt(source.decade, 10);
+    return limitToYears(pool, [start, start + 9]);
+  }
+  return source.genre === "deutschrap"
+    ? limitToYears(pool, deutschrapYears)
+    : pool;
 };

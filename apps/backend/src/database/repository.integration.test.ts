@@ -8,7 +8,11 @@ import {
   getCachedPlaylistSongs,
   pruneExpiredPlaylistCache,
 } from "./playlist-cache.js";
-import { completeBattleSession, createBattleSession } from "./sessions.js";
+import {
+  completeBattleSession,
+  getRecentSessionSongs,
+  createBattleSession,
+} from "./sessions.js";
 import {
   getSongCount,
   getSongsByIds,
@@ -364,5 +368,19 @@ describe("cache persistence", () => {
     await expect(getSongsByIds([songId(23), songId(24)])).resolves.toHaveLength(
       2,
     );
+  });
+});
+
+describe("recent session songs", () => {
+  it("returns the latest sessions' songs, the newest first", async () => {
+    // The pruning test above removes unused songs.
+    await saveSongs([makeSong(1), makeSong(2), makeSong(3)]);
+    await createSession("99999999-9999-4999-8999-999999999991", [1]);
+    await createSession("99999999-9999-4999-8999-999999999992", [2]);
+    await createSession("99999999-9999-4999-8999-999999999993", [3]);
+
+    const recent = await getRecentSessionSongs(2);
+
+    expect(recent.map((song) => song.id)).toEqual([songId(3), songId(2)]);
   });
 });

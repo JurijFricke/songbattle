@@ -2,6 +2,7 @@ import {
   bracketSizes,
   decadeSchema,
   genreSchema,
+  isAvailable,
   toBattleSource,
 } from "@songbattle/contracts";
 import { z } from "zod";
@@ -24,6 +25,10 @@ export const battleQuerySchema = z
   .refine(
     ({ playlistUrl, decade, genre }) => !playlistUrl || (!decade && !genre),
     "A playlist cannot be combined with a decade or genre.",
+  )
+  .refine(
+    ({ decade, genre }) => isAvailable(genre, decade),
+    "There are not enough songs for that genre in that decade.",
   )
   .transform(({ count, ...choice }) => ({
     count,

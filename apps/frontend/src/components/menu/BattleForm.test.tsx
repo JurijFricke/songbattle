@@ -32,6 +32,19 @@ describe("BattleForm", () => {
     });
   });
 
+  it("greys out pairs without enough songs, in both directions", async () => {
+    const { user, decade, genre } = setUp();
+    const option = (name: string) => screen.getByRole("option", { name });
+
+    await user.selectOptions(genre, "deutschrap");
+    expect(option("1990s")).toBeDisabled();
+    expect(option("2010s")).toBeEnabled();
+
+    await user.selectOptions(genre, "");
+    await user.selectOptions(decade, "1980s");
+    expect(option("Deutschrap")).toBeDisabled();
+  });
+
   it("combines decade, genre and bracket size", async () => {
     const { user, start, onStart, decade, genre } = setUp();
 

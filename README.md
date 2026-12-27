@@ -12,12 +12,15 @@ games built on Spotify).
 
 ## Features
 
-- Brackets of 16, 32, 64, 128 or 256 songs.
+- Brackets of 16, 32, 64 or 128 songs.
 - Songs from a random mix, a genre, a decade, a genre within a decade, or a
   public Spotify playlist.
-- Variety rules: no duplicate releases of a song, and at most two songs per
-  artist unless the pool is too small for that.
+- Variety rules: no duplicate releases of a song, and one song per artist and
+  album. A small source loosens this step by step.
+- Genre and decade pairs with too few songs are greyed out.
 - Match and bracket statistics per song, plus a top ten.
+- Songs from the last four battles are only used again when a source has
+  nothing else left, so five battles in a row share no songs.
 - A reload continues the bracket; "New bracket" starts over.
 - Voting by keyboard (1 and 2, or the arrow keys), and a shareable result.
 - Optional login, with users kept in a plain text file.
@@ -118,6 +121,7 @@ Environment variables, all optional except the Spotify credentials.
 | --------------------------------------------------------- | --------------------------------------------------------- |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`              | Spotify app credentials                                   |
 | `SPOTIFY_MARKET`                                          | Country for results (`DE`)                                |
+| `SPOTIFY_EXTRA_MARKETS`                                   | Also searched for song pools (`US`)                       |
 | `USERS_FILE`                                              | Turns login on; required in                               |
 |                                                           | production                                                |
 | `SESSION_SECRET`                                          | Signs cookies; without it a restart                       |
@@ -148,7 +152,8 @@ updates, backups and restore are described in [`infra/README.md`](infra/README.m
 
 - Spotify's own editorial playlists cannot be read by other apps.
 - Playlists are read up to 1000 tracks.
-- Some combinations have too few songs, such as hip-hop from the 1970s.
+- Some genre and decade pairs are greyed out because Spotify returns too few
+  songs for them, such as hip-hop from the 1970s.
 - A decade means the release date of the version Spotify returns, so a song
   known only from a later remaster can be missing.
 - Players show a preview unless you are signed in to Spotify in the browser.

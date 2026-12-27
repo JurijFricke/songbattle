@@ -19,10 +19,13 @@ export const searchPageSize = 50;
 export interface SpotifyGateway {
   readonly isConfigured: boolean;
   readonly isAuthenticated: boolean;
+  /** Searched one after the other; without it, only the main market is. */
+  readonly searchMarkets?: readonly string[];
   searchTracks(
     query: string,
     yearRange?: string,
     offset?: number,
+    market?: string,
   ): Promise<SpotifySearchResponse>;
   getPlaylistTracks(
     playlistId: string,
@@ -32,7 +35,7 @@ export interface SpotifyGateway {
 }
 
 export type SpotifyClientOptions = Credentials &
-  RetryPolicy & { market: string };
+  RetryPolicy & { market: string; extraSearchMarkets?: readonly string[] };
 
 export class SpotifyClient implements SpotifyGateway {
   private readonly tokens: SpotifyTokenProvider;
@@ -49,16 +52,23 @@ export class SpotifyClient implements SpotifyGateway {
     return this.tokens.isAuthenticated;
   }
 
+  public get searchMarkets(): readonly string[] {
+    const { market, extraSearchMarkets = [] } = this.options;
+    return [...new Set([market, ...extraSearchMarkets])];
+  }
+
   public searchTracks(
     query: string,
     yearRange?: string,
     offset = 0,
+    market = this.options.market,
   ): Promise<SpotifySearchResponse> {
     return this.get("/search", spotifySearchResponseSchema, {
       q: yearRange ? `${query} year:${yearRange}` : query,
       type: "track",
       limit: String(searchPageSize),
       offset: String(offset),
+      market,
     });
   }
 
@@ -82,7 +92,7 @@ export class SpotifyClient implements SpotifyGateway {
     const url = new URL(`${apiBaseUrl}${path}`);
     url.search = new URLSearchParams({
       ...parameters,
-      market: this.options.market,
+      market: parameters["market"] ?? this.options.market,
     }).toString();
     const authorization = `Bearer ${await this.tokens.getToken()}`;
     const response = await fetchWithRetry(

@@ -17,21 +17,51 @@ export const decadeSchema = z.enum([
 ]);
 export type Decade = z.infer<typeof decadeSchema>;
 
-export const bracketSizes = [16, 32, 64, 128, 256] as const;
+export const bracketSizes = [16, 32, 64, 128] as const;
 export type BracketSize = (typeof bracketSizes)[number];
 
 export const genreSchema = z.enum([
   "pop",
+  "indie-pop",
   "rock",
   "indie",
+  "alternative",
+  "punk",
+  "metal",
   "hip-hop",
   "r-n-b",
-  "alternative",
+  "soul",
   "dance",
-  "metal",
+  "electronic",
+  "country",
+  "folk",
+  "latin",
+  "reggae",
+  "jazz",
+  "blues",
+  "j-pop",
   "german",
+  "deutschrap",
+  "soundtrack",
+  "christmas",
 ]);
 export type Genre = z.infer<typeof genreSchema>;
+
+/**
+ * Pairs that cannot fill five of the biggest brackets without repeating a song,
+ * as measured against Spotify's search. The menu greys them out.
+ */
+const unavailableDecades: Partial<Record<Genre, readonly Decade[]>> = {
+  deutschrap: ["1970s", "1980s", "1990s"],
+  german: ["1970s"],
+  "hip-hop": ["1970s"],
+  metal: ["1970s"],
+};
+
+export const isAvailable = (
+  genre: Genre | undefined,
+  decade: Decade | undefined,
+): boolean => !genre || !decade || !unavailableDecades[genre]?.includes(decade);
 
 export const loginRequestSchema = z.object({
   username: z.string().min(1).max(100),
