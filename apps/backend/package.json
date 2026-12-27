@@ -17,7 +17,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@libsql/client": "^0.15.15",
+    "@libsql/client": "^0.18.0",
     "@songbattle/contracts": "workspace:*",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
